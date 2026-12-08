@@ -112,15 +112,23 @@ Kapsel „run” drukuje się osobno, bo ma inny kolor korpusu: w jednym wydruku
 
 - Otwór między wargami ścianek gniazd. Przylga od spodu: 1,0 mm szerokości, kołnierz klapki 1,2 mm. Luz klapki 0,15 mm.
 - **Język** 2,0 × 1,2 mm wzdłuż tylnej krawędzi, na 38 mm długości, w kieszeni płyty z nakładką.
-- **Ucho** przy prawym końcu (8 mm szerokości, 2,0 mm grubości, za ścianką gniazd 2,8 mm). Wkręt **ST2,2 × 6,5, łeb stożkowy** w punkcie (67,8; 26,5) wchodzi w blok płyty:
+- **Ucho** przy prawym końcu (8 mm szerokości, 2,0 mm grubości, za ścianką gniazd 2,8 mm). Wkręt **ST2,2 × 6,5, łeb stożkowy** w punkcie (67,8; 27,25) wchodzi w blok płyty:
   - wkręt przesunięty o 1,2 mm w stronę środka, tak blisko szczelin styków, jak się da: otwór pilotowy zostaje 1,3 mm od szczeliny;
   - ucho kończy się 1,65 mm za otworem przelotowym (wcześniej 0,75 mm, a wpust łba wychodził poza koniec ucha). Za kieszenią ucha zostaje 1,45 mm ścianki płyty (wcześniej 1,15).
 - Z przodu jest wnęka na paznokieć. Kołyska z korytkami trzyma ogniwa jak w klinie 6.
 - Otwieranie: wykręcić wkręt, przednią krawędź docisnąć w dół o co najmniej 10° (ok. 6 mm na przedniej krawędzi), wysunąć klapkę do przodu.
 
+### Koszyk ogniw: przednia ścianka
+
+- **Koszyk** (ogniwa, styki, klapka, strop) jest przesunięty o **0,75 mm do tyłu** względem rozwiązania solvera (`BASKET_SHIFT`).
+- **Powód.** Wszystko, co dno ma nad płaszczyzną podziału, musi zmieścić się w pionowym rzucie otworu skorupy na z = 3 (krawędź ok. y 9,8). Przednia ścianka koszyka stała przedtem na y 9,15–10,15, więc po przycięciu zostawał z niej pasek 0,34 mm. Ten pasek wisiał 0,15–0,25 mm nad płytą, a przy druku zostałby pominięty albo wyszedłby jako luźna nitka. Teraz ścianka stoi na y 9,9–10,9: ma pełny 1 mm i łączy się z półką przylgi klapki.
+- **Kolejność budowy.** Ścianki koszyka dokleja się dopiero po przycięciu stropu do strefy luzu od skorupy. Zaokrąglone dno tej strefy podcinało stopę ścianki, a granicę od skorupy i tak wyznacza ostrzejszy rzut otworu.
+- **Miejsce na diodę D1.** Po przesunięciu koniec D1 (od strony elementów płytki głównej, 8,7 mm) sięgał górnego tylnego narożnika ścianki koszyka. W dnie jest wycięcie na D1 z luzem 0,3 mm na długości ok. 6 mm. Ścina tylko ten narożnik, a powierzchnia ścięcia jest skierowana w górę, więc nie tworzy nawisu.
+- **Kontrola w skrypcie.** Skrypt budujący sprawdza styk z płytą obu ścianek koszyka (wcześniej tylko tylnej) i przerywa budowę, jeśli któraś stoi na płycie w mniej niż 95%.
+
 ## Kontrola (`check_wedge7.py`)
 
-- Wszystkie części są szczelne (0 krawędzi nierozmaitościowych) i każda jest jedną bryłą. Ścianki gniazd stoją na płycie (40% paska nad płytą, reszta to szczeliny styków i okna), ścianka koszyka w 100%.
+- Wszystkie części są szczelne (0 krawędzi nierozmaitościowych) i każda jest jedną bryłą. Ścianki gniazd stoją na płycie (40% paska nad płytą, reszta to szczeliny styków i okna), obie ścianki koszyka (przód i tył) w 100%.
 - Booleany kontroli liczy solver Manifold. EXACT dawał fałszywe kolizje przy stykających się ścianach (płytka na podpórkach). Kontrola dodatnia: 1,00 mm³.
 
 | próba | wynik |
