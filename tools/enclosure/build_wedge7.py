@@ -770,9 +770,9 @@ def top_surface(bx, d):
     return sol
 
 
-def socket(cap, bx, y0, ribs="y"):
-    """Gniazdo na trzpień B3F-4055. Żebra docisku tylko na dwóch ściankach, które przy druku na boku stoją pionowo:
-    ±Y dla kapsli okrągłych, ±X dla kapsla „run” (drukowany obrócony o 90° wokół osi)."""
+def socket(cap, bx, y0):
+    """Gniazdo na trzpień B3F-4055. Żebra docisku tylko na ściankach ±Y, które przy druku na boku (oś kapsla wzdłuż X,
+    oś X kapsla pionowo) stoją pionowo."""
     cut(cap, box("gniazdo", bx - SOCK / 2, y0 - SOCK / 2, CAP_BOT - 0.1, bx + SOCK / 2, y0 + SOCK / 2, SW_TOP + 0.05))
     fz = bmesh.new()
     bmesh.ops.create_cone(fz, cap_ends=True, cap_tris=False, segments=4, radius1=(SOCK / 2 + 0.4) * math.sqrt(2),
@@ -783,10 +783,7 @@ def socket(cap, bx, y0, ribs="y"):
     g = (SOCK - SOCK_GRIP) / 2
     for sy in (1, -1):
         a_0, a_1 = (SOCK / 2 - g, SOCK / 2 + 0.01) if sy > 0 else (-SOCK / 2 - 0.01, -SOCK / 2 + g)
-        if ribs == "y":
-            union(cap, box("zebro", bx - SOCK_RIB_W / 2, y0 + a_0, CAP_BOT + 0.4, bx + SOCK_RIB_W / 2, y0 + a_1, SW_TOP + 0.06))
-        else:
-            union(cap, box("zebro", bx + a_0, y0 - SOCK_RIB_W / 2, CAP_BOT + 0.4, bx + a_1, y0 + SOCK_RIB_W / 2, SW_TOP + 0.06))
+        union(cap, box("zebro", bx - SOCK_RIB_W / 2, y0 + a_0, CAP_BOT + 0.4, bx + SOCK_RIB_W / 2, y0 + a_1, SW_TOP + 0.06))
 
 
 def top_z_at(y, d):
@@ -834,7 +831,7 @@ for k, bx in BTN_X.items():
     coll("tmp").objects.link(sym_cut)
     cut(cap, sym_cut)
     intersect(sym, outer_cut)
-    socket(cap, bx, y0, "x" if k == "run" else "y")
+    socket(cap, bx, y0)
     regroup(sym, "Znaki", C_SYM, "Znak_" + lab)
     to_world(cap, M_BTN)
     to_world(sym, M_BTN)
@@ -1010,16 +1007,17 @@ pr_frame = printed_copy(frame, P_FRAME, "druk_listwa")
 drop_to_bed([pr_frame])
 
 # kapsle: na boku (oś kapsla poziomo wzdłuż X), odrywane podpory pod dolną częścią. Okrągłe: żeberko blokady na górze.
-# „Run” obrócony o 90° wokół osi: długi wymiar pigułki poziomo (wysokość wydruku 13 zamiast 19 mm, niższa wieża czyszcząca
-# przy druku dwukolorowym), spód płaski 4,5 mm między łukami.
+# Oś X kapsla (wzdłuż bryły) stoi pionowo, więc krzywizna wierzchu (zależna tylko od y) leży w płaszczyźnie warstw:
+# wierzch bez schodków. „Run” stoi więc długim wymiarem pigułki pionowo (wydruk ok. 19 mm zamiast 13, wyższa wieża
+# czyszcząca); podpora tylko pod dolnym łukiem pigułki.
 SUP_GAP = 0.2
 CAP_PRINT_Y = {"minus": 0.0, "plus": 18.0, "run": 42.0}      # +/- drukowane razem, „run” osobno (inny kolor)
 
 
-def stadium(yc_, zc, half, r, n=48):
-    """Obrys pigułki w płaszczyźnie YZ (długa oś wzdłuż Y), przeciwnie do wskazówek zegara."""
-    pts = [(yc_ + half + r * math.cos(a), zc + r * math.sin(a)) for a in [-math.pi / 2 + math.pi * j / n for j in range(n + 1)]]
-    pts += [(yc_ - half + r * math.cos(a), zc + r * math.sin(a)) for a in [math.pi / 2 + math.pi * j / n for j in range(n + 1)]]
+def circle_yz(yc_, zc, r, n=48):
+    """Okrąg w płaszczyźnie YZ z dwóch półokręgów, przeciwnie do wskazówek zegara."""
+    pts = [(yc_ + r * math.cos(a), zc + r * math.sin(a)) for a in [-math.pi / 2 + math.pi * j / n for j in range(n + 1)]]
+    pts += [(yc_ + r * math.cos(a), zc + r * math.sin(a)) for a in [math.pi / 2 + math.pi * j / n for j in range(n + 1)]]
     return pts
 
 
@@ -1028,26 +1026,25 @@ for i, (k, bx) in enumerate(BTN_X.items()):
     kind, cx, cy = CAP_INFO[k]
     wx, wy, wz = (M_BTN @ Vector((cx, cy, CAP_BOT))).to_tuple()
     yc_ = CAP_PRINT_Y[k]
-    spin = Matrix.Rotation(math.pi / 2, 4, "X") if kind == "pill" else Matrix.Identity(4)
-    Mp = Matrix.Translation((0, yc_, 0)) @ spin @ Matrix.Rotation(-math.pi / 2, 4, "Y") @ Matrix.Translation((-wx, -wy, -wz))
+    Mp = Matrix.Translation((0, yc_, 0)) @ Matrix.Rotation(-math.pi / 2, 4, "Y") @ Matrix.Translation((-wx, -wy, -wz))
     cap_p = printed_copy(caps[i], Mp, "druk_" + caps[i].name)
     sym_p = printed_copy(syms[i], Mp, "druk_" + syms[i].name)
-    half = PILL_L / 2 - PILL_W / 2 if kind == "pill" else 0.0     # połowa prostego odcinka pigułki (teraz poziomo)
+    half = PILL_L / 2 - PILL_W / 2 if kind == "pill" else 0.0     # połowa prostego odcinka pigułki (pionowo)
     r_body = PILL_W / 2 if kind == "pill" else CAP_R
     r_fl = r_body + 0.8 if kind == "pill" else CAP_FLANGE_R
-    zc = r_fl + SUP_GAP + 0.8                 # oś dolnych łuków nad stołem (pod kołnierzem 0,8 mm podpory)
+    zc = r_fl + SUP_GAP + 0.8                 # oś dolnego łuku nad stołem (pod kołnierzem 0,8 mm podpory)
     for o in (cap_p, sym_p):
-        o.data.transform(Matrix.Translation((0, 0, zc)))
+        o.data.transform(Matrix.Translation((0, 0, zc + half)))
         o.data.update()
-    if kind == "pill":                        # spód wydruku to bok pigułki przy froncie/tyle, gdzie wierzch jest najniżej
-        ztop = min(top_z_at(YC - PILL_W / 2, 0.15), top_z_at(YC + PILL_W / 2, 0.15)) - ZB - CAP_BOT
+    if kind == "pill":                        # podpora sięga do |y| = r·sin45°, gdzie wierzch pigułki jest najniżej
+        ztop = min(top_z_at(YC - r_body * s45, 0.15), top_z_at(YC + r_body * s45, 0.15)) - ZB - CAP_BOT
     else:
         ztop = BZ_TOP - CAP_BOT
     sup = None
     for (xa, xb, r) in ((-FLANGE_T, 0.0, r_fl), (-ztop + 0.6, -FLANGE_T, r_body)):
-        a = half + r * s45
+        a = r * s45
         blk_ = prism_x("podpora", [(yc_ - a, 0.0), (yc_ + a, 0.0), (yc_ + a, zc - r * s45), (yc_ - a, zc - r * s45)], xa, xb)
-        cut(blk_, prism_x("podpora_c", stadium(yc_, zc, half, r + SUP_GAP), xa - 1, xb + 1))
+        cut(blk_, prism_x("podpora_c", circle_yz(yc_, zc, r + SUP_GAP), xa - 1, xb + 1))
         if sup is None:
             sup = blk_
         else:
