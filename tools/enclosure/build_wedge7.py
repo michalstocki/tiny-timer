@@ -120,7 +120,11 @@ SOL = W.solve(str(LAYOUT))
 if SOL is None:
     raise SystemExit("brak rozwiązania przekroju")
 SIDE_LEN, B_YC, SM, FLIP, SB_FAR = SOL["side"], SOL["yc"], SOL["sm"], SOL["flip"], SOL["sb_far"]
-CELLS = W.tubes(B_YC)
+# Koszyk (ogniwa, klapka, strop) przesunięty do tyłu względem rozwiązania solvera: przednia ścianka koszyka (1 mm, na półce
+# przylgi klapki) musi mieścić się w pionowym rzucie otworu skorupy na z = Z_SPLIT (krawędź ok. y 9,8). Bez przesunięcia
+# zostawał z niej pasek 0,34 mm, wiszący 0,15..0,25 mm nad płytą.
+BASKET_SHIFT = 0.75
+CELLS = W.tubes(B_YC + BASKET_SHIFT)
 PR = S.profile(SIDE_LEN)
 if abs(SIDE_LEN - W6.SIDE) > 0.05 or abs(L - W6.LEN) > 0.05:
     raise SystemExit(f"bryła C liczona dla boku {W6.SIDE} i długości {W6.LEN}, a układ daje {SIDE_LEN:.2f} x {L:.2f}")
@@ -660,17 +664,19 @@ RX0, RX1 = X0 - 0.4, X1 + 0.4
 roof = xcyl("strop", CY[0], Z_AX, RX0, RX1, ROOF_RO, 96)
 union(roof, xcyl("strop_b", CY[1], Z_AX, RX0, RX1, ROOF_RO, 96), xcyl("strop_c", CY[2], Z_AX, RX0, RX1, ROOF_RO, 96))
 intersect(roof, boxuv("strop_zakres", RX0, RX1, Y0 - ROOF_SKIRT, Y1 + ROOF_SKIRT, ROOF_BOT, ROOF_TOP + 1.0))
-for y_a, y_b, f_a, f_b in ((Y0 - ROOF_SKIRT, Y0, Y0 - ROOF_SKIRT, Y0 + 1.2), (Y1, Y1 + ROOF_SKIRT, Y1 - 1.2, Y1 + ROOF_SKIRT)):
-    union(roof, boxuv("scianka_koszyka", RX0, RX1, y_a, y_b, Z_SPLIT - 0.3, ROOF_BOT + 0.05),
-          boxuv("wypelnienie", RX0, RX1, f_a, f_b, ROOF_BOT - 1.5, ROOF_BOT + 0.05))
 for ym in VALLEYS:
     union(roof, boxuv("zebro_stropu", RX0, RX1, ym - RIB_W / 2, ym + RIB_W / 2, ROOF_BOT, RIB_TOP))
 rib_c0 = max([UA + SPR_SLOT_L + 0.5 for e, yc_ in SPRINGS if e == "L" and abs(yc_ - CY[1]) < SPR_SLOT_W / 2 + RIB_W / 2] + [RX0])
 rib_c1 = min([UB - SPR_SLOT_L - 0.5 for e, yc_ in SPRINGS if e == "P" and abs(yc_ - CY[1]) < SPR_SLOT_W / 2 + RIB_W / 2] + [RX1])
 union(roof, boxuv("zebro_stropu_b", rib_c0, rib_c1, CY[1] - RIB_W / 2, CY[1] + RIB_W / 2, ROOF_BOT, RIB_TOP))
+intersect(roof, clear_solid(RX0 - 1.0, RX1 + 1.0))
+# ścianki koszyka dopiero po przycięciu do strefy luzu: jej zaokrąglone dno podcinało stopę przedniej ścianki nad płytą.
+# Granicę od skorupy wyznacza i tak rzut otworu (niżej), ostrzejszy niż strefa luzu, bo wnętrze rozszerza się ku górze.
+for y_a, y_b, f_a, f_b in ((Y0 - ROOF_SKIRT, Y0, Y0 - ROOF_SKIRT, Y0 + 1.2), (Y1, Y1 + ROOF_SKIRT, Y1 - 1.2, Y1 + ROOF_SKIRT)):
+    union(roof, boxuv("scianka_koszyka", RX0, RX1, y_a, y_b, Z_SPLIT - 0.3, ROOF_BOT + 0.05),
+          boxuv("wypelnienie", RX0, RX1, f_a, f_b, ROOF_BOT - 1.5, ROOF_BOT + 0.05))
 for cy_ in CY:
     cut(roof, xcyl("strop_wn", cy_, Z_AX, RX0 - 1.0, RX1 + 1.0, ROOF_RI, 96))
-intersect(roof, clear_solid(RX0 - 1.0, RX1 + 1.0))
 union(plate, roof)
 for end in ("L", "P"):
     xb0, xs0, xs1, xl1 = wall_x(end)
@@ -682,6 +688,15 @@ for end, yc_ in SPRINGS:
     xa, xb = (wall_x("L")[2], UA + SPR_SLOT_L) if end == "L" else (UB - SPR_SLOT_L, wall_x("P")[2])
     cut(plate, boxuv("wyciecie_sprezyny", xa, xb, yc_ - SPR_SLOT_W / 2, yc_ + SPR_SLOT_W / 2, Z_AX, RIB_TOP + 1.0))
 chk("dno: strop koszyka", plate)
+
+# miejsce na diodę D1 (strona elementów płytki głównej, 8,7 mm): po przesunięciu koszyka do tyłu jej koniec sięga górnego
+# tylnego narożnika ścianki koszyka. Wycięcie tylko dla D1, bo luz wokół wszystkich elementów podciąłby żebra płytki.
+for name in ("D1",):
+    bx0, by0, bx1, by1 = REAR[name]["body"]
+    h = HEIGHT_OVERRIDE.get(name, REAR[name]["height_above_board"])
+    g = 0.3
+    cut(plate, to_world(box("luz_" + name, bx0 - g, by0 - g, -BT - h - g, bx1 + g, by1 + g, -BT + 0.5), M_BOARD))
+chk("dno: miejsce na D1", plate)
 
 # ---------------------------------------------------------------- żebra przy dolnej krawędzi płytki głównej
 # Każde żebro obejmuje narożnik płytki: od strony elementów dociska pas 0,4..1,4 mm przy krawędzi do podpórek, a pod
@@ -729,10 +744,14 @@ xl, xr = wall_x("L"), wall_x("P")
 BASE_PROBES = {
     "ścianka gniazd L": (xl[0] + 0.1, xl[3] - 0.1, CW_Y0 + 1.0, CW_Y1 - 0.8),
     "ścianka gniazd P": (xr[3] + 0.1, xr[0] - 0.1, CW_Y0 + 1.0, CW_Y1 - 0.8),
+    "ścianka koszyka (przód)": (RX0 + 1.0, RX1 - 1.0, Y0 - ROOF_SKIRT + 0.1, Y0 - 0.1),
     "ścianka koszyka (tył)": (RX0 + 1.0, RX1 - 1.0, Y1 + 0.1, Y1 + ROOF_SKIRT - 0.1),
 }
 base_fill = {k: fill_ratio(plate, *v, Z_SPLIT + 0.02, Z_SPLIT + 0.42) for k, v in BASE_PROBES.items()}
 print("Styk z płytą (pasek 0,4 mm nad płytą): " + ", ".join(f"{k} {r * 100:.0f}%" for k, r in base_fill.items()))
+for k, r in base_fill.items():
+    if k.startswith("ścianka koszyka") and r < 0.95:
+        raise SystemExit(f"{k} nie stoi na płycie: {r * 100:.0f}% paska nad płytą")
 
 # ================================================================ LISTWA NOŚNA płytki przycisków (w układzie płytki)
 # Rama pod płytką: belki pod obiema długimi krawędziami na całej długości TT-BTN (54 mm), 4 ucha z wkrętami ST2,2 x 6,5
