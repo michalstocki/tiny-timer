@@ -197,12 +197,12 @@ def board_pt(y, z):
 
 # ---------------------------------------------------------------- scena
 scene = U.init_scene()
-C_SHELL = (0.28, 0.30, 0.33, 1)
-C_BODY = (0.90, 0.89, 0.84, 1)
+C_SHELL = (0.93, 0.93, 0.91, 1)            # biały: skorupa, dno, klapka, kapsle +/-
+C_BODY = C_SHELL
 C_DARK = (0.22, 0.24, 0.27, 1)
 C_ORANGE = (0.95, 0.45, 0.15, 1)
-C_HATCH = (0.62, 0.66, 0.70, 1)
-C_SYM = (0.96, 0.96, 0.94, 1)
+C_HATCH = (0.93, 0.93, 0.91, 1)
+C_SYM = (0.05, 0.05, 0.06, 1)               # czarne ikony na wszystkich kapslach
 C_FRAME = (0.80, 0.30, 0.30, 1)
 C_SUP = (0.75, 0.75, 0.55, 1)
 T = (1, 1, 1, 1)
@@ -464,14 +464,31 @@ for sx, sy in FR_SCREW:
 chk("skorupa: słupki listwy", shell)
 
 # ---------------------------------------------------------------- słupki wkrętów dna (4 narożniki)
-PS_X0, PS_Y0 = 5.2, 10.8
-PLATE_SCREWS = [(PS_X0, PS_Y0), (PS_X0, B - PS_Y0), (L - PS_X0, PS_Y0), (L - PS_X0, B - PS_Y0)]
+# Wkręty w środkach zaokrągleń narożników obrysu dna (okrąg dopasowany do łuku: środek (7,4; 12,7), r 5,5): 5,4 mm od
+# krawędzi (klin 7 pierwotnie: 2,6 mm, wpust łba przecinał fazkę). Prawy przedni nie może tam wejść, bo stoi tam ścianka
+# gniazd styków P (x do 66,6, y od 9,9); zostaje na x = CWP_X + 0,3 + 2,0 (płaski bok słupka, ścianka otworu 1,1 mm),
+# w tym samym y co lewy przedni.
+PS_X0, PS_Y0 = 7.4, 12.7
 PS_BOSS_R, PS_TOP = 2.5, 13.0                 # słupek, otwór pilotowy do z 13 (wkręt ST2,2 x 9,5: dno 3 + 6,5 w słupku)
 CWP_X = UB + PL_T + CW_BACK                   # tył prawej ścianki gniazd (płyta dna)
+PS_FLAT = CWP_X + 0.3                         # płaski bok słupka przy ściance gniazd (luz 0,3)
+PLATE_SCREWS = [(PS_X0, PS_Y0), (PS_X0, B - PS_Y0), (PS_FLAT + 2.0, PS_Y0), (L - PS_X0, B - PS_Y0)]
+
+
+def corner_quad(sx, sy, grow=0.0):
+    """Ćwiartka od osi wkrętu w stronę narożnika (grow: poszerzenie w stronę wnętrza)."""
+    qx = (-5.0, sx + grow) if sx < XC else (sx - grow, L + 5.0)
+    qy = (-5.0, sy + grow) if sy < YC else (sy - grow, B + 5.0)
+    return qx, qy
+
+
 for sx, sy in PLATE_SCREWS:
-    boss = cyl("slupek_dna", sx, sy, Z_SPLIT, 20.0, PS_BOSS_R, seg=32)
-    if sx > XC:                               # płaski bok od strony ścianki gniazd (luz 0,3)
-        intersect(boss, box("slupek_d_bok", CWP_X + 0.3, sy - 5, Z_SPLIT - 1, L + 1, sy + 5, 21))
+    boss = cyl("slupek_dna", sx, sy, Z_SPLIT, PS_TOP + 2.0, PS_BOSS_R, seg=32)
+    # słupek odsunięty od ścianek: ćwiartka od jego osi do narożnika wypełniona, żeby słupek był wtopiony w ścianki
+    qx, qy = corner_quad(sx, sy)
+    union(boss, box("slupek_d_naroze", qx[0], qy[0], Z_SPLIT, qx[1], qy[1], PS_TOP + 2.0))
+    if sx + PS_BOSS_R > PS_FLAT and sy < YC:  # tylko prawy przedni: obok ścianki gniazd
+        intersect(boss, box("slupek_d_bok", PS_FLAT, sy - 5, Z_SPLIT - 1, L + 1, sy + 5, 21))
     intersect(boss, skin("slupek_d_zakres", (SKIN_MIN,) * 3))
     union(shell, boss)
     cut(shell, cyl("pilot_dna", sx, sy, Z_SPLIT - 0.5, PS_TOP, ST_PILOT_R, seg=20))
@@ -518,6 +535,10 @@ cut(lip, box("kolnierz_srodek", WE + SPK_ZONE - 1.5, -1.0, -1.0, CWP_X + 0.5, 46
     box("kolnierz_glosnik", -1.0, SPK_CY - 11.0, -1.0, WE + RING_L + 1.0, SPK_CY + 11.0, 10.0))
 for sx, sy in PLATE_SCREWS:
     cut(lip, cyl("kolnierz_slupek", sx, sy, -1.0, 10.0, PS_BOSS_R + 0.8, seg=32))
+    qx, qy = corner_quad(sx, sy, 0.8)
+    cut(lip, box("kolnierz_naroze", qx[0], qy[0], -1.0, qx[1], qy[1], 10.0))
+    if sx + PS_BOSS_R > PS_FLAT and sy < YC:  # prawy przedni: bez okruchu kołnierza między słupkiem a wycięciem środka
+        cut(lip, box("kolnierz_slupek_b", CWP_X, sy - PS_BOSS_R - 0.8, -1.0, sx, sy + PS_BOSS_R + 0.8, 10.0))
 union(plate, lip)
 chk("dno: kołnierz", plate)
 
@@ -602,8 +623,10 @@ TX0, TX1 = X0 + 3.0, X1 - 6.0
 POCKET_TOP = RAB_T + TONGUE_T + 0.4
 EAR_W, EAR_T1, EAR_T2, EAR_Y_CLR = 8.0, 2.0, 2.8, 0.5
 EAR_STEP = CWP_X + 0.3                        # za ścianką gniazd ucho grubieje (nad nim blok płyty, nie szczeliny)
-SCREW_X, SCREW_Y = L - WE - LATCH_ZONE / 2 + 0.15, CY[1]
-EAR_X1 = SCREW_X + 2.0
+# wkręt klapki możliwie daleko od końca ucha: otwór pilotowy 1,3 mm od szczeliny styku (x 65,6), ucho kończy się 1,65 mm za
+# otworem przelotowym (wcześniej 0,75 mm, a wpust łba wychodził poza ucho), za kieszenią ucha 1,45 mm ścianki płyty
+SCREW_X, SCREW_Y = CWP_X + 1.2, CY[1]
+EAR_X1 = SCREW_X + ST_CLR_R + 1.65
 CS_R = 2.1                                    # wpust łba stożkowego ST2,2 (Ø4,2, 90°)
 CRADLE_TOP, CRADLE_R = Z_AX - 3.0, W.CELL_R + 0.15
 BLOCK = (CWP_X - 0.2, SCREW_Y - EAR_W / 2 - EAR_Y_CLR - 1.2, SCREW_X + 3.0, SCREW_Y + EAR_W / 2 + EAR_Y_CLR + 1.2, 9.5)
@@ -756,8 +779,9 @@ def top_surface(bx, d):
     return sol
 
 
-def socket(cap, bx, y0):
-    """Gniazdo na trzpień B3F-4055. Żebra docisku tylko na ściankach ±Y (pionowe przy druku na boku); ścianki ±X bez żeber."""
+def socket(cap, bx, y0, ribs="y"):
+    """Gniazdo na trzpień B3F-4055. Żebra docisku tylko na dwóch ściankach, które przy druku na boku stoją pionowo:
+    ±Y dla kapsli okrągłych, ±X dla kapsla „run” (drukowany obrócony o 90° wokół osi)."""
     cut(cap, box("gniazdo", bx - SOCK / 2, y0 - SOCK / 2, CAP_BOT - 0.1, bx + SOCK / 2, y0 + SOCK / 2, SW_TOP + 0.05))
     fz = bmesh.new()
     bmesh.ops.create_cone(fz, cap_ends=True, cap_tris=False, segments=4, radius1=(SOCK / 2 + 0.4) * math.sqrt(2),
@@ -767,8 +791,11 @@ def socket(cap, bx, y0):
     cut(cap, tmp("fazka", fz))
     g = (SOCK - SOCK_GRIP) / 2
     for sy in (1, -1):
-        y_0, y_1 = (y0 + SOCK / 2 - g, y0 + SOCK / 2 + 0.01) if sy > 0 else (y0 - SOCK / 2 - 0.01, y0 - SOCK / 2 + g)
-        union(cap, box("zebro", bx - SOCK_RIB_W / 2, y_0, CAP_BOT + 0.4, bx + SOCK_RIB_W / 2, y_1, SW_TOP + 0.06))
+        a_0, a_1 = (SOCK / 2 - g, SOCK / 2 + 0.01) if sy > 0 else (-SOCK / 2 - 0.01, -SOCK / 2 + g)
+        if ribs == "y":
+            union(cap, box("zebro", bx - SOCK_RIB_W / 2, y0 + a_0, CAP_BOT + 0.4, bx + SOCK_RIB_W / 2, y0 + a_1, SW_TOP + 0.06))
+        else:
+            union(cap, box("zebro", bx + a_0, y0 - SOCK_RIB_W / 2, CAP_BOT + 0.4, bx + a_1, y0 + SOCK_RIB_W / 2, SW_TOP + 0.06))
 
 
 def dome(r, cx, cy, top):
@@ -783,7 +810,7 @@ TRI = [(-1.9, -2.4), (2.6, 0.0), (-1.9, 2.4)]
 CAP_INFO = {}
 for k, bx in BTN_X.items():
     lab = BTN_LABEL[k]
-    color = {"minus": C_DARK, "run": C_ORANGE, "plus": C_DARK}[k]
+    color = {"minus": C_BODY, "run": C_ORANGE, "plus": C_BODY}[k]
     y0 = BB_D / 2
     if k == "run":
         top = BZ_PILL
@@ -814,7 +841,7 @@ for k, bx in BTN_X.items():
     coll("tmp").objects.link(sym_cut)
     cut(cap, sym_cut)
     intersect(sym, outer_cut)
-    socket(cap, bx, y0)
+    socket(cap, bx, y0, "x" if k == "run" else "y")
     regroup(sym, "Znaki", C_SYM, "Znak_" + lab)
     to_world(cap, M_BTN)
     to_world(sym, M_BTN)
@@ -989,30 +1016,42 @@ pr_hatch = printed_copy(hatch, Matrix.Identity(4), "druk_klapka")
 pr_frame = printed_copy(frame, P_FRAME, "druk_listwa")
 drop_to_bed([pr_frame])
 
-# kapsle: na boku (oś X modelu pionowo), żeberko blokady na górze, odrywane podpory pod dolną częścią
+# kapsle: na boku (oś kapsla poziomo wzdłuż X), odrywane podpory pod dolną częścią. Okrągłe: żeberko blokady na górze.
+# „Run” obrócony o 90° wokół osi: długi wymiar pigułki poziomo (wysokość wydruku 13 zamiast 19 mm, niższa wieża czyszcząca
+# przy druku dwukolorowym), spód płaski 4,5 mm między łukami.
 SUP_GAP = 0.2
+CAP_PRINT_Y = {"minus": 0.0, "plus": 18.0, "run": 42.0}      # +/- drukowane razem, „run” osobno (inny kolor)
+
+
+def stadium(yc_, zc, half, r, n=48):
+    """Obrys pigułki w płaszczyźnie YZ (długa oś wzdłuż Y), przeciwnie do wskazówek zegara."""
+    pts = [(yc_ + half + r * math.cos(a), zc + r * math.sin(a)) for a in [-math.pi / 2 + math.pi * j / n for j in range(n + 1)]]
+    pts += [(yc_ - half + r * math.cos(a), zc + r * math.sin(a)) for a in [math.pi / 2 + math.pi * j / n for j in range(n + 1)]]
+    return pts
+
+
 pr_caps, pr_syms, pr_sups = [], [], []
 for i, (k, bx) in enumerate(BTN_X.items()):
     kind, cx, cy = CAP_INFO[k]
     wx, wy, wz = (M_BTN @ Vector((cx, cy, CAP_BOT))).to_tuple()
-    Mp = Matrix.Translation((0, 18.0 * i, 0)) @ Matrix.Rotation(-math.pi / 2, 4, "Y") @ Matrix.Translation((-wx, -wy, -wz))
+    yc_ = CAP_PRINT_Y[k]
+    spin = Matrix.Rotation(math.pi / 2, 4, "X") if kind == "pill" else Matrix.Identity(4)
+    Mp = Matrix.Translation((0, yc_, 0)) @ spin @ Matrix.Rotation(-math.pi / 2, 4, "Y") @ Matrix.Translation((-wx, -wy, -wz))
     cap_p = printed_copy(caps[i], Mp, "druk_" + caps[i].name)
     sym_p = printed_copy(syms[i], Mp, "druk_" + syms[i].name)
-    half = PILL_L / 2 - PILL_W / 2 if kind == "pill" else 0.0
+    half = PILL_L / 2 - PILL_W / 2 if kind == "pill" else 0.0     # połowa prostego odcinka pigułki (teraz poziomo)
     r_body = PILL_W / 2 if kind == "pill" else CAP_R
     r_fl = r_body + 0.8 if kind == "pill" else CAP_FLANGE_R
-    zc = r_fl + SUP_GAP + 0.8 + half          # oś dolnego łuku nad stołem (pod kołnierzem 0,8 mm podpory)
-    lift = Matrix.Translation((0, 0, zc + half))
+    zc = r_fl + SUP_GAP + 0.8                 # oś dolnych łuków nad stołem (pod kołnierzem 0,8 mm podpory)
     for o in (cap_p, sym_p):
-        o.data.transform(lift)
+        o.data.transform(Matrix.Translation((0, 0, zc)))
         o.data.update()
-    yc_ = 18.0 * i
     ztop = (BZ_PILL if kind == "pill" else BZ_TOP) - CAP_BOT
     sup = None
     for (xa, xb, r) in ((-FLANGE_T, 0.0, r_fl), (-ztop + 0.6, -FLANGE_T, r_body)):
-        a = r * s45
+        a = half + r * s45
         blk_ = prism_x("podpora", [(yc_ - a, 0.0), (yc_ + a, 0.0), (yc_ + a, zc - r * s45), (yc_ - a, zc - r * s45)], xa, xb)
-        cut(blk_, xcyl("podpora_c", yc_, zc, xa - 1, xb + 1, r + SUP_GAP, 96))
+        cut(blk_, prism_x("podpora_c", stadium(yc_, zc, half, r + SUP_GAP), xa - 1, xb + 1))
         if sup is None:
             sup = blk_
         else:
@@ -1026,8 +1065,14 @@ write_stl(OUT / "skorupa.stl", [pr_shell])
 write_stl(OUT / "dno.stl", [pr_plate])
 write_stl(OUT / "klapka.stl", [pr_hatch])
 write_stl(OUT / "listwa.stl", [pr_frame])
-write_stl(OUT / "kapsle.stl", pr_caps + pr_sups)
-write_stl(OUT / "kapsle-znaki.stl", pr_syms)
+# kapsle w dwóch zestawach (osobne wydruki): białe +/- i pomarańczowy „run”, znaki czarne; złożenie w projekty 3MF z
+# przypisanymi filamentami: make_3mf.py
+PM, RUN = [0, 2], [1]                         # indeksy w BTN_X: minus, run, plus
+assert list(BTN_X) == ["minus", "run", "plus"]
+write_stl(OUT / "kapsle-plus-minus.stl", [pr_caps[j] for j in PM] + [pr_sups[j] for j in PM])
+write_stl(OUT / "kapsle-plus-minus-znaki.stl", [pr_syms[j] for j in PM])
+write_stl(OUT / "kapsel-run.stl", [pr_caps[j] for j in RUN] + [pr_sups[j] for j in RUN])
+write_stl(OUT / "kapsel-run-znak.stl", [pr_syms[j] for j in RUN])
 for o in [pr_shell, pr_plate, pr_hatch, pr_frame] + pr_caps + pr_syms + pr_sups:
     o.hide_render = True
     o.hide_viewport = True

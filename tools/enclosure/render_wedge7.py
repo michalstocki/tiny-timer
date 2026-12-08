@@ -174,7 +174,7 @@ DR = {o.name: o for o in GROUPS.get("Druk", [])}
 render("26-druk-skorupa.png", [], (cx + 160, -150, 140), (cx, YC, 18), lens=60, names=["druk_skorupa"])
 render("27-druk-dno-klapka.png", [], (cx + 100, -140, 160), (cx, YC, 4), lens=55, names=["druk_dno"])
 caps_print = [n for n in DR if n.startswith(("druk_Kapsel", "druk_Znak", "druk_podpora"))]
-render("28-druk-kapsle.png", [], (60, -50, 40), (0, 18, 6), lens=70, names=caps_print)
+render("28-druk-kapsle.png", [], (75, -45, 50), (0, 21, 5), lens=58, names=caps_print)
 render("29-druk-listwa.png", [], (cx + 80, -60, 90), (cx, YC, 1), lens=60, names=["druk_listwa"])
 
 for ob in bpy.data.objects:

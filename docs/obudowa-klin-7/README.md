@@ -6,12 +6,13 @@ Kolejna iteracja po [klinie 6](../obudowa-klin-6/README.md), po wydruku i złoż
 - Od spodu zamyka ją **płyta dna na 4 wkręty**.
 - W płycie dna jest **koszyk ogniw i klapka**.
 
-Płytka przycisków dostaje **listwę nośną**, a kapsle **blokadę obrotu** i **wkładane znaki w drugim kolorze**.
+Płytka przycisków dostaje **listwę nośną**, a kapsle **blokadę obrotu** i **czarne znaki drukowane w jednym wydruku z kapslem** (druk dwukolorowy).
 
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender --background --python tools/enclosure/build_wedge7.py                 # -> docs/obudowa-klin-7/
 /Applications/Blender.app/Contents/MacOS/Blender --background --python tools/enclosure/build_wedge7.py -- --norender   # bez renderów
 /Applications/Blender.app/Contents/MacOS/Blender --background docs/obudowa-klin-7/obudowa-klin-7.blend --python tools/enclosure/check_wedge7.py
+python3 tools/enclosure/make_3mf.py --check   # projekty Bambu Studio 3MF z kolorami (po build_wedge7.py), z próbnym cięciem
 TT_BB_EXTRA=2 TT_OUT=/tmp/k7tt /Applications/Blender.app/Contents/MacOS/Blender --background --python tools/enclosure/build_wedge7.py -- --norender   # podgląd z płytką TT-BTN 54 mm
 ```
 
@@ -19,6 +20,7 @@ Skrypty:
 - [`build_wedge7.py`](../../tools/enclosure/build_wedge7.py): model, pliki do druku już ułożone w pozycji druku.
 - [`render_wedge7.py`](../../tools/enclosure/render_wedge7.py): rendery.
 - [`check_wedge7.py`](../../tools/enclosure/check_wedge7.py): kolizje, składanie, dostęp wkrętaka, materiał nad otworami, nawisy.
+- [`make_3mf.py`](../../tools/enclosure/make_3mf.py): projekty 3MF do druku dwukolorowego, składane wierszem poleceń Bambu Studio (profil X2D 0.4, 0.20 mm Standard, Bambu PLA Basic). Opcja `--check` tnie każdy projekt i podaje czas, masę i liczbę przełączeń dysz.
 
 Bryłę liczy dalej `wedge6_geom.py`, układ wnętrza `wedge5_solver.py`.
 
@@ -26,12 +28,16 @@ Pliki do druku:
 
 | plik | część | kolor |
 |---|---|---|
-| `skorupa.stl` | skorupa | główny |
-| `dno.stl` | płyta dna z koszykiem | dowolny |
-| `klapka.stl` | klapka ogniw | dowolny |
+| `skorupa.stl` | skorupa | biały |
+| `dno.stl` | płyta dna z koszykiem | biały |
+| `klapka.stl` | klapka ogniw | biały |
 | `listwa.stl` | listwa nośna płytki przycisków | dowolny, niewidoczna |
-| `kapsle.stl` | 3 kapsle i ich podpory | kolor kapsli |
-| `kapsle-znaki.stl` | znaki „−”, „▶”, „+” | drugi kolor; ten sam układ współrzędnych co `kapsle.stl` |
+| **`kapsle-plus-minus.3mf`** | kapsle „−” i „+” ze znakami i podporami: gotowy projekt Bambu Studio | biały + czarny |
+| **`kapsel-run.3mf`** | kapsel „run” ze znakiem „▶” i podporą: gotowy projekt Bambu Studio | pomarańczowy + czarny |
+| `kapsle-plus-minus.stl`, `kapsle-plus-minus-znaki.stl` | to samo co `kapsle-plus-minus.3mf`, jako dwie części (kapsle z podporami, znaki) | biały, czarny |
+| `kapsel-run.stl`, `kapsel-run-znak.stl` | to samo co `kapsel-run.3mf` | pomarańczowy, czarny |
+
+Kapsel „run” drukuje się osobno, bo ma inny kolor korpusu: w jednym wydruku byłyby trzy filamenty, a X2D ma dwie dysze, więc doszłoby czyszczenie przy każdej zmianie.
 
 ## Co się zmieniło i dlaczego (uwagi z wydruku klina 6)
 
@@ -54,9 +60,12 @@ Pliki do druku:
 - Płyta dna ma 3 mm grubości. Jej obrys to przekrój bryły na z = 3, cofnięty o 0,6 mm (szczelina cienia). Dolna krawędź ma fazkę 0,6 × 45°, która przy okazji ukrywa „stopę słonia”.
 - **Kołnierz centrujący**: 1,5 mm wysokości, 1,2 mm grubości, 0,15 mm luzu do najwęższego miejsca otworu skorupy. Biegnie odcinkami tam, gdzie nie ma koszyka, głośnika i słupków.
 - Wszystko, co dno ma nad płaszczyzną podziału, mieści się w pionowym rzucie otworu skorupy na z = 3. Ścianki wnętrza przy dnie zbiegają się do środka, a bez tego dna nie dałoby się zdjąć pionowo.
-- **4 wkręty ST2,2 × 9,5, łeb stożkowy** w punktach (5,2; 10,8), (5,2; 56,2), (68,9; 10,8), (68,9; 56,2):
-  - słupki skorupy Ø5, otwór pilotowy Ø1,8 do z 13, czyli 6,5 mm gwintu;
-  - prawe słupki mają płaski bok od strony ścianki gniazd styków;
+- **4 wkręty ST2,2 × 9,5, łeb stożkowy** w środkach zaokrągleń narożników: (7,4; 12,7), (7,4; 54,3), (66,7; 54,3) i (68,9; 12,7):
+  - środek to środek okręgu dopasowanego do łuku narożnika obrysu dna (promień ok. 5,5 mm). Wkręt jest 5,4 mm od krawędzi płyty, a wpust łba ma 2,7 mm materiału do krawędzi przy samym spodzie (na fazce);
+  - wcześniej wkręty stały 2,6 mm od krawędzi, a wpust łba przecinał fazkę: nacisk łba mógł rozsadzić cienki brzeg;
+  - **wyjątek: prawy przedni** (68,9; 12,7). W środku jego zaokrąglenia (66,7; 12,7) stoi ścianka gniazd styków (do x 66,6, od y 9,9), więc przesunąłem go tylko w y, do linii lewego przedniego. Od spodu stoi o 2,2 mm bliżej prawej krawędzi niż pozostałe. Ma 3,3 mm do krawędzi, przy samym spodzie 0,55 mm materiału za wpustem łba, a 0,6 mm wyżej, nad fazką, już 1,75 mm;
+  - słupki skorupy Ø5, otwór pilotowy Ø1,8 do z 13, czyli 6,5 mm gwintu. Słupki kończą się na z 15. Ćwiartka od osi słupka do narożnika jest wypełniona, więc słupek jest wtopiony w obie ścianki, mimo że stoi dalej od krawędzi;
+  - prawy przedni słupek ma płaski bok od strony ścianki gniazd styków (luz 0,3 mm, ścianka otworu 1,1 mm);
   - wpusty łbów w płycie.
 
 ### Płytka główna (bez wkrętu)
@@ -95,14 +104,16 @@ Pliki do druku:
 
 - Okrągłe Ø9,6 („−”, „+”) z żeberkiem blokady po stronie +X. „Run” to pigułka 14 × 9,5, która sama się nie obraca.
 - **Znaki** mają 0,6 mm głębokości mierzonej po normalnej: dno wnęki to powierzchnia kapsla odsunięta o 0,6 mm (dla „run” kula R 24,4 zamiast R 25). Głębokość jest więc stała na całej powierzchni.
-- Znaki są osobnymi bryłami (`kapsle-znaki.stl`), które dokładnie wypełniają wnęki. Wierzch kapsla zostaje 0,15 mm pod powierzchnią skorupy, jak w klinie 6.
-- Gniazdo na trzpień B3F jak w klinie 6. Żebra docisku są tylko na ściankach ±Y, które przy druku na boku stoją pionowo.
+- Znaki są osobnymi bryłami (`kapsle-plus-minus-znaki.stl`, `kapsel-run-znak.stl`), które dokładnie wypełniają wnęki. Wierzch kapsla zostaje 0,15 mm pod powierzchnią skorupy, jak w klinie 6.
+- Gniazdo na trzpień B3F jak w klinie 6. Żebra docisku są tylko na dwóch ściankach, które przy druku na boku stoją pionowo: ±Y w kapslach okrągłych, ±X w „run”, bo ten drukuje się obrócony o 90° wokół osi.
 
 ### Klapka (w płaskiej płycie dna)
 
 - Otwór między wargami ścianek gniazd. Przylga od spodu: 1,0 mm szerokości, kołnierz klapki 1,2 mm. Luz klapki 0,15 mm.
 - **Język** 2,0 × 1,2 mm wzdłuż tylnej krawędzi, na 38 mm długości, w kieszeni płyty z nakładką.
-- **Ucho** przy prawym końcu (8 mm szerokości, 2,0 mm grubości, za ścianką gniazd 2,8 mm). Wkręt **ST2,2 × 6,5, łeb stożkowy** wchodzi w blok płyty.
+- **Ucho** przy prawym końcu (8 mm szerokości, 2,0 mm grubości, za ścianką gniazd 2,8 mm). Wkręt **ST2,2 × 6,5, łeb stożkowy** w punkcie (67,8; 26,5) wchodzi w blok płyty:
+  - wkręt przesunięty o 1,2 mm w stronę środka, tak blisko szczelin styków, jak się da: otwór pilotowy zostaje 1,3 mm od szczeliny;
+  - ucho kończy się 1,65 mm za otworem przelotowym (wcześniej 0,75 mm, a wpust łba wychodził poza koniec ucha). Za kieszenią ucha zostaje 1,45 mm ścianki płyty (wcześniej 1,15).
 - Z przodu jest wnęka na paznokieć. Kołyska z korytkami trzyma ogniwa jak w klinie 6.
 - Otwieranie: wykręcić wkręt, przednią krawędź docisnąć w dół o co najmniej 10° (ok. 6 mm na przedniej krawędzi), wysunąć klapkę do przodu.
 
@@ -143,11 +154,31 @@ Ustawienia przyjęte w modelu: luz pasowań 0,15 mm, ścianki nośne ≥ 1,2 mm,
   - wpusty łbów stożkowych mają 45°.
 - **Klapka: kołnierzem do stołu**, bez podpór. Język wystaje 1,15 mm poza kołnierz. Wpust łba jest od strony stołu.
 - **Listwa: górną (stykową) powierzchnią do stołu.** Gniazda słupków nad uchami to mosty 5,3 mm, bez podpór.
-- **Kapsle: na boku**, oś kapsla poziomo, żeberko blokady na górze.
+- **Kapsle: na boku**, oś kapsla poziomo. Okrągłe mają żeberko blokady na górze. „Run” leży długim bokiem poziomo: wydruk ma 13 mm wysokości zamiast 19, więc wieża czyszcząca jest niższa.
   - Kopułki drukują się warstwami prostopadłymi do powierzchni, więc bez schodków na wierzchu.
-  - Pod każdym kapslem jest modelowana podpora (osobna bryła w `kapsle.stl`) ze szczeliną 0,2 mm do kapsla i kołnierza; odrywa się ją po druku.
-  - **Drugi kolor znaków**: wczytać razem `kapsle.stl` i `kapsle-znaki.stl` jako jeden obiekt z wieloma częściami (slicer zapyta przy wczytywaniu dwóch plików naraz) i części „znaki” przypisać drugi filament.
+  - Pod każdym kapslem jest modelowana podpora (osobna bryła w tym samym pliku co kapsel) ze szczeliną 0,2 mm do kapsla i kołnierza; odrywa się ją po druku.
+  - **Druk dwukolorowy, dwa osobne wydruki**: `kapsle-plus-minus.3mf` (biały + czarny) i `kapsel-run.3mf` (pomarańczowy + czarny). Szczegóły w następnej sekcji.
 - Nie ma tu żadnych drobnych zatrzasków ani sprężystych elementów, więc PLA wystarczy.
+
+### Kapsle w dwóch kolorach na X2D
+
+Projekty 3MF zawierają już drukarkę **Bambu Lab X2D 0.4**, proces **0.20 mm Standard** i dwa filamenty **Bambu PLA Basic**. Każdy kapsel ze znakiem i podporą jest jednym obiektem z częściami. Korpus i podpora mają filament 1, a znak filament 2.
+
+1. W Bambu Studio: **Plik → Otwórz projekt** i wybrać `kapsle-plus-minus.3mf` (albo `kapsel-run.3mf`). Na liście obiektów każda część ma swój numer filamentu, a w podglądzie widać kolory: biały/czarny albo pomarańczowy/czarny.
+2. **Filamenty** po lewej: kliknąć ikonę synchronizacji z drukarką albo przy wysyłaniu przypisać filament 1 do szpuli białej (pomarańczowej), a filament 2 do czarnej w AMS.
+3. **Przydział do dysz**: projekt ma tryb automatyczny (najmniej czyszczenia). Wtedy każdy kolor dostaje własną dyszę: korpus lewą (direct drive), znak prawą (bowden), więc między kolorami nie ma przepłukiwania, jest tylko przełączenie dyszy i wieża czyszcząca. Nie używać trybu „jakość” (prawa dysza tylko do podpór).
+4. **Pokroić** i wysłać. Próbne cięcie z wiersza poleceń (`make_3mf.py --check`) daje:
+
+| projekt | czas | filament 1 / 2 | warstw | przełączeń dysz |
+|---|---|---|---|---|
+| `kapsle-plus-minus.3mf` | ok. 21 min | 2,6 g / 0,8 g | 64 | 26 |
+| `kapsel-run.3mf` | ok. 18 min | 2,0 g / 0,7 g | 60 | 22 |
+
+Masy są z G-code i obejmują wieżę czyszczącą. Przełączenia dysz występują tylko na warstwach ze znakiem, po dwa na warstwę.
+
+Bez plików 3MF (inny slicer albo zmiana profilu): wczytać razem `kapsle-plus-minus.stl` i `kapsle-plus-minus-znaki.stl`. Slicer zapyta, czy wczytać je jako jeden obiekt z wieloma częściami: odpowiedzieć „tak”. Potem części ze znakami przypisać czarny filament. Dla „run” to samo z `kapsel-run.stl` i `kapsel-run-znak.stl`.
+
+Pozostałe części są jednokolorowe (białe), wystarczą pliki STL.
 
 ### Lista wkrętów
 
@@ -173,8 +204,10 @@ Kolejność montażu:
 2. **Wkręty do tworzyw w PLA**: przy pierwszym wkręcaniu nie dokręcać na siłę. Słupki listwy mają tylko 3,5 mm gwintu (ograniczenie: ścianka frontu 1,6 mm nad nimi).
 3. **Luz 0,15 mm** przy kapslach i klapce zakłada dobrze skalibrowany przepływ. Przy nadmiarze materiału kapsle mogą ocierać o otwory.
 4. Rowek blokady osłabia ściankę przy otworze kapsla; nad rowkiem zostaje 1,6 mm materiału.
-5. Podpory kapsli mają szczelinę 0,2 mm. Jeśli slicer połączy je z kapslem (zależnie od wysokości warstwy), trzeba będzie zwiększyć szczelinę (`SUP_GAP`).
-6. Ryzyka styków i ogniw z klina 6 (grubość blachy, sprężyny) zostają.
+5. **Prawy przedni wkręt dna** nie stoi w środku zaokrąglenia (ścianka gniazd styków), więc ma najmniej materiału za wpustem łba: 0,55 mm na samym spodzie. Przy pierwszym wkręcaniu dokręcać ostrożnie. Pozostałe trzy mają 2,7 mm.
+6. Podpory kapsli mają szczelinę 0,2 mm. Jeśli slicer połączy je z kapslem (zależnie od wysokości warstwy), trzeba będzie zwiększyć szczelinę (`SUP_GAP`).
+7. Ryzyka styków i ogniw z klina 6 (grubość blachy, sprężyny) zostają.
+8. Projekty 3MF sprawdziłem cięciem z wiersza poleceń Bambu Studio, a nie otwarciem w oknie programu.
 
 ## Rendery
 
@@ -184,3 +217,5 @@ Kolejność montażu:
 - 14–24: przekroje (przyciski, kapsel, wkręt listwy, zaczep i ogranicznik płytki głównej, szew, klapka, wkręt dna);
 - 25: klapka zdjęta;
 - 26–29: części w pozycji druku.
+
+Wszystkie części obudowy są teraz białe, więc w przekrojach skorupa, dno i klapka różnią się tylko cieniem i szczelinami.
