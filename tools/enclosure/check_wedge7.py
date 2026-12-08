@@ -155,31 +155,42 @@ for t in (0.5, 1.0, 2.0, 3.0):
 out("3d. Bez zsunięcia, odsuwanie od ścianki o t (ma kolidować: zaczepy trzymają): " +
     ", ".join(f"{t:g}: {v:.2f}" for t, v in res))
 
-# ---------------------------------------------------------------- 4. klapka: obrót wokół tylnej krawędzi, przód w dół, potem do przodu
-pivot_y = float(sc["hatch_y1"]) + 1.0 - 0.15
+# ---------------------------------------------------------------- 4. klapka: obrót wokół lewej krawędzi (język), prawy koniec w dół, potem w prawo
+pivot_x = float(sc["hatch_pivot_x"])
+
+
+def hinge(ang, dx=0.0):
+    """Obrót klapki wokół lewej dolnej krawędzi kołnierza (prawy koniec w dół o kąt ang) i przesunięcie w prawo o dx."""
+    return (Matrix.Translation((dx, 0, 0)) @ Matrix.Translation((pivot_x, 0, 0)) @ Matrix.Rotation(math.radians(ang), 4, "Y")
+            @ Matrix.Translation((-pivot_x, 0, 0)))
+
+
 res = []
 for ang in (3, 6, 10, 15):
-    R = (Matrix.Translation((0, pivot_y, 0)) @ Matrix.Rotation(math.radians(ang), 4, "X") @ Matrix.Translation((0, -pivot_y, 0)))
-    back = move([hatch], R)
+    back = move([hatch], hinge(ang))
     res.append((ang, overlap(hatch, plate)))
     back()
-out("4a. Klapka obrócona wokół tylnej dolnej krawędzi (przód w dół) o kąt: wspólna z dnem " +
+out("4a. Klapka obrócona wokół lewej dolnej krawędzi (prawy koniec w dół) o kąt: wspólna z dnem " +
     ", ".join(f"{a}°: {v:.2f}" for a, v in res))
 res = []
 for ang in (6, 10, 15):
-    for dy in (1.0, 2.5, 4.0):
-        R = (Matrix.Translation((0, -dy, 0)) @ Matrix.Translation((0, pivot_y, 0)) @ Matrix.Rotation(math.radians(ang), 4, "X")
-             @ Matrix.Translation((0, -pivot_y, 0)))
-        back = move([hatch], R)
-        res.append((ang, dy, overlap(hatch, plate)))
+    for dx in (1.0, 2.5, 4.0):
+        back = move([hatch], hinge(ang, dx))
+        res.append((ang, dx, overlap(hatch, plate)))
         back()
-out("4b. Obrót i wysunięcie do przodu (kąt, dy): " + ", ".join(f"{a}°/{d:g}: {v:.2f}" for a, d, v in res))
+out("4b. Obrót i wysunięcie w prawo (kąt, dx): " + ", ".join(f"{a}°/{d:g}: {v:.2f}" for a, d, v in res))
 res = []
 for d in (0.5, 2.0, 5.0):
     back = move([hatch], Matrix.Translation((0, 0, -d)))
     res.append((d, overlap(hatch, plate)))
     back()
 out("4c. Klapka prosto w dół (język trzyma, ma kolidować): " + ", ".join(f"{d:g}: {v:.2f}" for d, v in res))
+res = []
+for dx in (0.5, 2.0):
+    back = move([hatch], Matrix.Translation((dx, 0, 0)))
+    res.append((dx, overlap(hatch, plate)))
+    back()
+out("4d. Klapka w prawo bez obrotu (przylga trzyma, ma kolidować): " + ", ".join(f"{d:g}: {v:.2f}" for d, v in res))
 
 # ---------------------------------------------------------------- 5. przyciski: listwa, płytka i kapsle w dół (demontaż)
 grp = [frame] + of("Plytka_przyciskow", "Kapsle", "Znaki")

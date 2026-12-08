@@ -49,7 +49,7 @@ Kapsel „run” drukuje się osobno, bo ma inny kolor korpusu: w jednym wydruku
 | 4 | płytka przycisków ugina się pod „+” i „−” | listwa nośna pod obiema długimi krawędziami płytki, 4 wkręty przy końcach (szczegóły niżej) |
 | 5 | kapsle się obracają | żeberko 1,2 × 0,8 mm na boku kapsla w rowku otworu (luz 0,15, obrót najwyżej ok. ±1,6°). Rowek kończy się 1,6 mm pod powierzchnią, z zewnątrz go nie widać |
 | 6 | wkręt płytki głównej wrażliwy na długość, cienkie dno tunelu | płytka główna bez wkrętu: górną krawędzią w dwóch zaczepach, dolną dociskają żebra dna |
-| 7 | detale za drobne na FDM | język klapki 2,0 × 1,2 mm na 38 mm długości (był krótki i cienki); ucho klapki 8 mm szerokie, 2,0–2,8 mm grube; przylga klapki 1,0 × 1,2 mm; wargi zaczepów 1,2 mm; brak zakładki wokół krawędzi |
+| 7 | detale za drobne na FDM | język klapki 2,0 × 1,2 mm na 28,7 mm przy lewym końcu (był 14 × 2 × 0,8 mm); ucho klapki 8 mm szerokie, 2,0–2,8 mm grube; przylga klapki 1,0 × 1,2 mm; wargi zaczepów 1,2 mm; brak zakładki wokół krawędzi |
 | 8 | schodki na krzywiznach | każda część ma ustaloną pozycję druku (niżej). Kapsle drukują się na boku z modelowanymi podporami. Dno jest płaskie i leży na stole, więc nie ma już krzywizny łagodnie odchodzącej od stołu |
 
 ## Model
@@ -111,12 +111,13 @@ Kapsel „run” drukuje się osobno, bo ma inny kolor korpusu: w jednym wydruku
 ### Klapka (w płaskiej płycie dna)
 
 - Otwór między wargami ścianek gniazd. Przylga od spodu: 1,0 mm szerokości, kołnierz klapki 1,2 mm. Luz klapki 0,15 mm.
-- **Język** 2,0 × 1,2 mm wzdłuż tylnej krawędzi, na 38 mm długości, w kieszeni płyty z nakładką.
+- **Język** 2,0 × 1,2 mm wzdłuż lewego końca, na 28,7 mm długości, w kieszeni płyty pod lewą ścianką gniazd styków. Kieszeń sięga do z 2,8, a szczeliny styków zaczynają się na z 3,45, więc nad kieszenią zostaje 0,65 mm materiału.
+- **Klapka jest trzymana na obu krótkich końcach**: z lewej przez język, z prawej przez wkręt. Wcześniej język był wzdłuż tylnej krawędzi, a przedni lewy narożnik leżał ok. 32 mm od osi język–wkręt. Luz z druku był tam wzmocniony ok. 2,4 razy. Teraz najdalej od tej osi leżą prawe narożniki, ok. 16 mm.
 - **Ucho** przy prawym końcu (8 mm szerokości, 2,0 mm grubości, za ścianką gniazd 2,8 mm). Wkręt **ST2,2 × 6,5, łeb stożkowy** w punkcie (67,8; 27,25) wchodzi w blok płyty:
   - wkręt przesunięty o 1,2 mm w stronę środka, tak blisko szczelin styków, jak się da: otwór pilotowy zostaje 1,3 mm od szczeliny;
   - ucho kończy się 1,65 mm za otworem przelotowym (wcześniej 0,75 mm, a wpust łba wychodził poza koniec ucha). Za kieszenią ucha zostaje 1,45 mm ścianki płyty (wcześniej 1,15).
-- Z przodu jest wnęka na paznokieć. Kołyska z korytkami trzyma ogniwa jak w klinie 6.
-- Otwieranie: wykręcić wkręt, przednią krawędź docisnąć w dół o co najmniej 10° (ok. 6 mm na przedniej krawędzi), wysunąć klapkę do przodu.
+- Wnęka na paznokieć jest przy prawym końcu przedniej krawędzi (x 56,8–62,8). Kołyska z korytkami trzyma ogniwa jak w klinie 6. Klapka jest o 0,6 mm grubsza pod ogniwami, bo koszyk jest wyżej.
+- Otwieranie: wykręcić wkręt, prawy koniec opuścić o co najmniej 10° (ok. 8 mm na prawym końcu), klapka obraca się wokół lewej krawędzi kołnierza, potem wysunąć ją w prawo. Zamykanie odwrotnie: język wsunąć pod lewą ściankę, opuścić klapkę na miejsce i wkręcić wkręt.
 
 ### Koszyk ogniw: przednia ścianka
 
@@ -126,9 +127,16 @@ Kapsel „run” drukuje się osobno, bo ma inny kolor korpusu: w jednym wydruku
 - **Miejsce na diodę D1.** Po przesunięciu koniec D1 (od strony elementów płytki głównej, 8,7 mm) sięgał górnego tylnego narożnika ścianki koszyka. W dnie jest wycięcie na D1 z luzem 0,3 mm na długości ok. 6 mm. Ścina tylko ten narożnik, a powierzchnia ścięcia jest skierowana w górę, więc nie tworzy nawisu.
 - **Kontrola w skrypcie.** Skrypt budujący sprawdza styk z płytą obu ścianek koszyka (wcześniej tylko tylnej) i przerywa budowę, jeśli któraś stoi na płycie w mniej niż 95%.
 
+### Koszyk ogniw: wysokość
+
+- **Koszyk** (ogniwa, gniazda styków, strop, kołyska klapki) jest podniesiony o **0,6 mm** względem rozwiązania solvera (`BASKET_RAISE`, oś ogniw na z 8,0 zamiast 7,4).
+- **Powód.** Oś z 7,4 była dobrana w klinie 5 pod język klapki 0,8 mm. Język 1,2 mm przy lewym końcu potrzebuje kieszeni do z 2,8 i ok. 0,6 mm materiału pod szczelinami styków, które zaczynają się teraz na z 3,45 zamiast 2,85. Szczeliny nie sięgają już w płytę, więc ścianki gniazd stoją na płycie całym obrysem.
+- **Rezerwa na przewody OLED** za modułem wynosi 2 mm (`WIRE_H`, w solverze było 3 mm). Z montażu klina 6 wystarcza 1–2 mm odstępu modułu od sąsiednich elementów. Podniesiony strop nad przednim ogniwem wchodził w tę rezerwę na 0,16 mm, więc jest w niej wycięty: strop jest tam lokalnie cieńszy (ok. 0,64 mm zamiast 0,8, na długości ok. 9 mm).
+- **Zapas do sztywnych elementów.** Między stropem a samym modułem OLED zostaje 0,4–0,5 mm w pionie. Bez rezerwy na przewody podniesienie o 1,2 mm kolidowałoby już z modułem.
+
 ## Kontrola (`check_wedge7.py`)
 
-- Wszystkie części są szczelne (0 krawędzi nierozmaitościowych) i każda jest jedną bryłą. Ścianki gniazd stoją na płycie (40% paska nad płytą, reszta to szczeliny styków i okna), obie ścianki koszyka (przód i tył) w 100%.
+- Wszystkie części są szczelne (0 krawędzi nierozmaitościowych) i każda jest jedną bryłą. Ścianki gniazd i obie ścianki koszyka stoją na płycie w 100% (szczeliny styków zaczynają się 0,45 mm nad płytą).
 - Booleany kontroli liczy solver Manifold. EXACT dawał fałszywe kolizje przy stykających się ścianach (płytka na podpórkach). Kontrola dodatnia: 1,00 mm³.
 
 | próba | wynik |
@@ -138,8 +146,9 @@ Kapsel „run” drukuje się osobno, bo ma inny kolor korpusu: w jednym wydruku
 | 3a. płytka główna zsunięta 0,5 mm w dół skosu przy założonym dnie | 6,5 mm³ z dnem, czyli ogranicznik działa |
 | 3b–c. bez dna: zsunięcie 0,5–2,5 mm, potem odsunięcie od ścianki 0,5–5 mm | **0**: płytkę da się wyjąć |
 | 3d. odsunięcie od ścianki bez zsunięcia | koliduje: zaczepy trzymają |
-| 4a–b. klapka: obrót przodem w dół 3–15° i wysunięcie do przodu | swobodnie od 10° |
+| 4a–b. klapka: obrót prawym końcem w dół 3–15° i wysunięcie w prawo | swobodnie od 10° |
 | 4c. klapka prosto w dół (bez wkrętu) | koliduje: język trzyma |
+| 4d. klapka w prawo bez obrotu | koliduje: przylga trzyma |
 | 5a–b. listwa sama i z płytką przycisków i kapslami pionowo w dół | **0** |
 | 5c. kapsel „+” / „−” obrócony o 3° i 8° | koliduje: blokada działa |
 | 6. wkrętak Ø3,2 pionowo do 4 wkrętów listwy | **0** (żadna część nie zasłania) |
@@ -207,7 +216,7 @@ Kolejność montażu:
 5. Moduł wyświetlacza i głośnik założyć jak w klinie 6.
 6. Płytki styków wsunąć w gniazda dna.
 7. Dno przykręcić 4 wkrętami.
-8. Włożyć ogniwa i przykręcić klapkę.
+8. Włożyć ogniwa, język klapki wsunąć pod lewą ściankę gniazd, opuścić klapkę i przykręcić ją wkrętem.
 
 ## Do sprawdzenia i ryzyka
 
