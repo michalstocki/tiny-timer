@@ -85,7 +85,7 @@ FR_BOSS_R, ST_PILOT_R, ST_CLR_R = 2.5, 0.9, 1.25   # wkręty do tworzyw ST2,2: o
 MODULE_W, MODULE_T = S.MODULE_W, S.MODULE_T
 MOD_L, MOD_PIN_END = DM["outline"][0], DM["pin_to_end"]
 GLASS_W, GLASS_H = DM["glass"]
-WIRE_H = W.WIRE_H
+WIRE_H = 2.0                                  # rezerwa na przewody za modułem OLED (solver: 3,0); z montażu klina 6 wystarcza 1..2 mm
 
 # ogniwa i styki (bez zmian względem klina 6)
 CELL_D, CELL_L, NUB_R, NUB_H = 10.5, 44.5, 1.9, 0.8
@@ -102,7 +102,11 @@ SPR_AT_MAX = 4.0
 L_CONT = CELL_L + BTN_H + SPR_AT_MAX
 CW_BACK, CW_SLOT, CW_LIP = 1.0, 0.9, 0.9
 CW_GRIP, CW_CLR = 0.8, 0.25
-Z_AX = W.Z_AXIS
+# Koszyk (ogniwa, gniazda styków, strop) podniesiony o BASKET_RAISE względem solvera (oś z 7,4 była dobrana pod mały język
+# klapki 0,8 mm z klina 5): szczeliny styków zaczynają się na z 3,45, więc pod lewą ścianką gniazd mieści się kieszeń
+# języka 1,2 mm (do z 2,8) z 0,65 mm materiału nad nią.
+BASKET_RAISE = 0.6
+Z_AX = W.Z_AXIS + BASKET_RAISE
 
 SPK_D, SPK_H, SPK_FR, SPK_POCKET = 26.5, 9.0, 4.0, 27.0
 SPK_ZONE, RING_L, RING_T = 11.2, 5.5, 1.9
@@ -124,7 +128,7 @@ SIDE_LEN, B_YC, SM, FLIP, SB_FAR = SOL["side"], SOL["yc"], SOL["sm"], SOL["flip"
 # przylgi klapki) musi mieścić się w pionowym rzucie otworu skorupy na z = Z_SPLIT (krawędź ok. y 9,8). Bez przesunięcia
 # zostawał z niej pasek 0,34 mm, wiszący 0,15..0,25 mm nad płytą.
 BASKET_SHIFT = 0.75
-CELLS = W.tubes(B_YC + BASKET_SHIFT)
+CELLS = W.tubes(B_YC + BASKET_SHIFT, Z_AX)
 PR = S.profile(SIDE_LEN)
 if abs(SIDE_LEN - W6.SIDE) > 0.05 or abs(L - W6.LEN) > 0.05:
     raise SystemExit(f"bryła C liczona dla boku {W6.SIDE} i długości {W6.LEN}, a układ daje {SIDE_LEN:.2f} x {L:.2f}")
@@ -596,7 +600,7 @@ def contact_wall(end):
 
 for end in ("L", "P"):
     union(plate, contact_wall(end))
-for end in ("L", "P"):                        # szczeliny sięgają 0,15 w płytę (spód płytek styków z 2,85)
+for end in ("L", "P"):                        # szczeliny w płycie tylko, gdy spód płytek styków (PLO) leży poniżej Z_SPLIT
     xb0, xs0, xs1, xl1 = wall_x(end)
     s0, s1 = min(xs0, xs1), max(xs0, xs1)
     lo, hi = min(xb0, xl1), max(xb0, xl1)
@@ -607,15 +611,18 @@ for end in ("L", "P"):                        # szczeliny sięgają 0,15 w płyt
 chk("dno: gniazda styków", plate)
 
 # ---------------------------------------------------------------- klapka w płaskiej płycie
-# Otwór między wargami ścianek gniazd. Przylga od spodu (kołnierz klapki RAB_T), język wzdłuż tylnej krawędzi w kieszeni
-# płyty (nad kieszenią nakładka), przy prawym końcu ucho z wkrętem ST2,2 x 6,5 (łeb stożkowy) w bloku płyty za ścianką
-# gniazd. Zdejmowanie: wkręt, przedni brzeg w dół (wnęka na paznokieć), klapka obraca się wokół języka.
+# Otwór między wargami ścianek gniazd. Przylga od spodu (kołnierz klapki RAB_T). Przy lewym końcu język w kieszeni płyty
+# pod lewą ścianką gniazd, przy prawym końcu ucho z wkrętem ST2,2 x 6,5 (łeb stożkowy) w bloku płyty za ścianką gniazd:
+# klapka trzymana na obu krótkich końcach. Zdejmowanie: wkręt, prawy koniec w dół (wnęka na paznokieć przy prawym końcu
+# przedniej krawędzi), klapka obraca się wokół języka, potem w prawo.
 HC, RAB, RAB_T = 0.15, 1.0, 1.2
 X0, X1 = wall_x("L")[3], wall_x("P")[3]
 Y0, Y1 = CY[0] - W.CELL_R - W.HATCH_CELL_CLR, CY[2] + W.CELL_R + W.HATCH_CELL_CLR
 TONGUE_L, TONGUE_T = 2.0, 1.2
-TX0, TX1 = X0 + 3.0, X1 - 6.0
+TY0, TY1 = Y0 + 2.0, Y1 - 2.0                 # język wzdłuż lewego końca klapki
 POCKET_TOP = RAB_T + TONGUE_T + 0.4
+if PLO - POCKET_TOP < 0.6:
+    raise SystemExit(f"nad kieszenią języka tylko {PLO - POCKET_TOP:.2f} mm do szczelin styków")
 EAR_W, EAR_T1, EAR_T2, EAR_Y_CLR = 8.0, 2.0, 2.8, 0.5
 EAR_STEP = CWP_X + 0.3                        # za ścianką gniazd ucho grubieje (nad nim blok płyty, nie szczeliny)
 # wkręt klapki możliwie daleko od końca ucha: otwór pilotowy 1,3 mm od szczeliny styku (x 65,6), ucho kończy się 1,65 mm za
@@ -630,11 +637,10 @@ if PLO - (RAB_T + 0.0) < 0:
 
 cut(plate, tmp("otwor_klapki", rrect_bm(X0, Y0, -1.0, X1, Y1, Z_SPLIT + 1.0, 1.0)),
     tmp("przylga", rrect_bm(X0 - RAB, Y0 - RAB, -1.0, X1 + RAB, Y1 + RAB, RAB_T, 1.5)),
-    box("kieszen_jezyka", TX0 - 0.3, Y1 - 0.1, RAB_T - 0.01, TX1 + 0.3, Y1 + TONGUE_L + 0.3, POCKET_TOP),
-    box("wneka", XC - 4.0, Y0 - RAB - 1.2, -1.0, XC + 4.0, Y0 - RAB + 0.2, 0.8))
-union(plate, box("nakladka_jezyka", TX0 - 1.3, Y1 + 0.5, Z_SPLIT - 0.1, TX1 + 1.3, Y1 + TONGUE_L + 1.3, Z_SPLIT + 1.8),
-      box("blok_wkretu", *BLOCK[:2], Z_SPLIT - 0.1, *BLOCK[2:4], BLOCK[4]))
-# blok i nakładka nie mogą wejść w skorupę: przycinam całe dno powyżej podziału do strefy wnętrza
+    box("kieszen_jezyka", X0 - TONGUE_L - 0.3, TY0 - 0.3, RAB_T - 0.01, X0 + 0.1, TY1 + 0.3, POCKET_TOP),
+    box("wneka", X1 - 7.0, Y0 - RAB - 1.2, -1.0, X1 - 1.0, Y0 - RAB + 0.2, 0.8))
+union(plate, box("blok_wkretu", *BLOCK[:2], Z_SPLIT - 0.1, *BLOCK[2:4], BLOCK[4]))
+# blok nie może wejść w skorupę: przycinam całe dno powyżej podziału do strefy wnętrza
 upper = box("dno_gora", -5, -5, Z_SPLIT, L + 5, B + 5, 60)
 intersect(upper, plate, keep=True)
 cut(plate, box("dno_gora_c", -5, -5, Z_SPLIT, L + 5, B + 5, 60))
@@ -648,7 +654,7 @@ chk("dno: klapka", plate)
 hatch = finish("Klapka", rrect_bm(X0 - RAB + HC, Y0 - RAB + HC, 0.0, X1 + RAB - HC, Y1 + RAB - HC, RAB_T, 1.5 - HC), "Klapka", C_HATCH)
 union(hatch, tmp("czop", rrect_bm(X0 + HC, Y0 + HC, RAB_T - 0.01, X1 - HC, Y1 - HC, Z_SPLIT, 1.0 - HC)),
       box("kolyska", X0 + HC, Y0 + 0.6, Z_SPLIT - 0.01, X1 - 0.6, Y1 - HC, CRADLE_TOP),
-      box("jezyk", TX0, Y1 - HC - 0.5, RAB_T, TX1, Y1 + TONGUE_L, RAB_T + TONGUE_T),
+      box("jezyk", X0 - TONGUE_L, TY0, RAB_T, X0 + HC + 0.5, TY1, RAB_T + TONGUE_T),
       box("ucho1", X1 - 1.0, SCREW_Y - EAR_W / 2, 0.0, EAR_STEP + 0.01, SCREW_Y + EAR_W / 2, EAR_T1),
       box("ucho2", EAR_STEP, SCREW_Y - EAR_W / 2, 0.0, EAR_X1, SCREW_Y + EAR_W / 2, EAR_T2))
 for cy_ in CY:
@@ -697,6 +703,11 @@ for name in ("D1",):
     g = 0.3
     cut(plate, to_world(box("luz_" + name, bx0 - g, by0 - g, -BT - h - g, bx1 + g, by1 + g, -BT + 0.5), M_BOARD))
 chk("dno: miejsce na D1", plate)
+# rezerwa na przewody za modułem OLED (WIRE_H): podniesiony strop nad przednim ogniwem wchodził w nią na 0,16 mm,
+# więc strop jest tam lokalnie cieńszy (ok. 0,64 mm zamiast 0,8)
+_px = -MOD_L / 2 + MOD_PIN_END
+cut(plate, to_world(box("luz_przewody", _px - 1.3, -5.3, -MODULE_T - WIRE_H, _px + 1.3 + 6.0, 5.3, -MODULE_T + 0.5), M_DISP))
+chk("dno: rezerwa przewodów OLED", plate)
 
 # ---------------------------------------------------------------- żebra przy dolnej krawędzi płytki głównej
 # Każde żebro obejmuje narożnik płytki: od strony elementów dociska pas 0,4..1,4 mm przy krawędzi do podpórek, a pod
@@ -986,7 +997,7 @@ print(f"Dno: wkręty {PLATE_SCREWS}, otwory pilotowe do z {PS_TOP}; klapka x {X0
       f"wkręt ({SCREW_X:.2f}, {SCREW_Y:.2f}); szczeliny styków z {PLO:.2f}, kieszeń ucha do z {EAR_T1 + HC:.2f}")
 print(f"Głośnik: środek (y {SPK_CY:.2f}, z {SPK_CZ:.2f}); sprężyna nad płytą: zapas {min(spr_margin):.2f}")
 scene["ctl_y"], scene["ctl_z"] = B / 2, H - 25.0
-scene["hatch_tongue_y"], scene["hatch_y1"] = Y1 + TONGUE_L, Y1
+scene["hatch_pivot_x"] = X0 - RAB + HC          # lewa dolna krawędź kołnierza klapki: oś obrotu przy otwieraniu
 scene["pcb_slide"] = HK_SLIDE
 scene["z_split"] = Z_SPLIT
 scene["fr_pilot_top"] = min(FR_PILOT_TOP.values())
