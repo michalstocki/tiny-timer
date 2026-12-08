@@ -67,9 +67,7 @@ BTN_X = {b["label"]: b["x"] for b in BBL["buttons"]}
 BTN_SCREW = tuple((h["x"], h["y"]) for h in BBL["mounting_holes"])
 BTN_LABEL = {"minus": "-", "run": "run", "plus": "+"}
 BB_EXTRA = 2.0                                # TT-BTN jest o 2 mm dłuższa z każdej strony (54 mm): miejsce zostawione
-PILL_L, PILL_W = 14.0, 9.5
-DISH_AX, DISH_BY, DISH_DEPTH = 11.0, 6.0, 2.0
-PILL_DROP, DOME_R = 0.6, 25.0
+PILL_L, PILL_W = 14.0, 9.5                    # „run”: wierzch na krzywiźnie góry jak „+” i „−” (bez wgłębienia wokół)
 CAP_R, CAP_FLANGE_R = 4.8, 5.9
 PANEL_HOLE_R = CAP_R + CLR
 FLANGE_T = 1.2
@@ -133,7 +131,6 @@ INNER_FULL = W6.section(INSET_IN)
 YC = B / 2
 ZB = Z_CEIL - BZ_CEIL
 BZ_TOP = T_TOP + BZ_CEIL
-BZ_PILL = BZ_TOP - PILL_DROP
 
 th = math.radians(THETA)
 sin_t, cos_t = math.sin(th), math.cos(th)
@@ -417,7 +414,7 @@ for hx, hy, _ in HOLES:                       # podpórki w miejscach otworów (
     union(shell, to_world(cyl("podporka", hx, hy, 0.0, D_IN + 0.6, 2.9, seg=32), M_BOARD))
 chk("skorupa: płytka główna", shell)
 
-# ---------------------------------------------------------------- przyciski: otwory z rowkiem blokady, słupki, wnęka „run”
+# ---------------------------------------------------------------- przyciski: otwory z rowkiem blokady, słupki
 for k in ("minus", "plus"):
     bx = BTN_X[k]
     cut(shell, to_world(cyl("otw", bx, BB_D / 2, BZ_CEIL - 0.5, BZ_TOP + 4.0, PANEL_HOLE_R, seg=64), M_BTN))
@@ -426,12 +423,6 @@ for k in ("minus", "plus"):
 cut(shell, to_world(tmp("otw_run", rrect_bm(BTN_X["run"] - PILL_L / 2 - CLR, BB_D / 2 - PILL_W / 2 - CLR, BZ_CEIL - 0.5,
                                             BTN_X["run"] + PILL_L / 2 + CLR, BB_D / 2 + PILL_W / 2 + CLR, BZ_TOP + 4.0,
                                             PILL_W / 2 + CLR)), M_BTN))
-RS = (DISH_BY ** 2 + DISH_DEPTH ** 2) / (2 * DISH_DEPTH)
-bm = bmesh.new()
-bmesh.ops.create_uvsphere(bm, u_segments=96, v_segments=48, radius=RS)
-bmesh.ops.scale(bm, vec=(DISH_AX / DISH_BY, 1.0, 1.0), verts=bm.verts)
-bmesh.ops.translate(bm, vec=(XC - BB_W / 2 + BTN_X["run"], YC, Z_TOP - DISH_DEPTH + RS), verts=bm.verts)
-cut(shell, tmp("zaglebienie", bm))
 for bx, by in BTN_SCREW:
     union(shell, to_world(cyl("slupek_b", bx, by, 0.0, BZ_CEIL + 0.6, POST_R, seg=24), M_BTN))
     cut(shell, to_world(cyl("pilot_b", bx, by, -0.1, 5.5, POST_PILOT_R, seg=20), M_BTN))
@@ -798,11 +789,14 @@ def socket(cap, bx, y0, ribs="y"):
             union(cap, box("zebro", bx + a_0, y0 - SOCK_RIB_W / 2, CAP_BOT + 0.4, bx + a_1, y0 + SOCK_RIB_W / 2, SW_TOP + 0.06))
 
 
-def dome(r, cx, cy, top):
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=128, v_segments=64, radius=r)
-    bmesh.ops.translate(bm, vec=(cx, cy, top - DOME_R), verts=bm.verts)
-    return tmp("kopula", bm)
+def top_z_at(y, d):
+    """Wysokość (świat) powierzchni bryły odsuniętej o d do środka nad punktem y (górna z przecięć przekroju z pionem)."""
+    pts = W6.section((d, d, d))
+    zs = []
+    for (ya, za), (yb, zb) in zip(pts, pts[1:] + pts[:1]):
+        if (ya - y) * (yb - y) <= 0 and ya != yb:
+            zs.append(za + (zb - za) * (y - ya) / (yb - ya))
+    return max(zs)
 
 
 SYM_BAR_L, SYM_BAR_W = 5.0, 1.2
@@ -813,16 +807,15 @@ for k, bx in BTN_X.items():
     color = {"minus": C_BODY, "run": C_ORANGE, "plus": C_BODY}[k]
     y0 = BB_D / 2
     if k == "run":
-        top = BZ_PILL
         cap = finish("Kapsel_run", rrect_bm(bx - PILL_L / 2, y0 - PILL_W / 2, CAP_BOT, bx + PILL_L / 2, y0 + PILL_W / 2,
-                                              top + 3.0, PILL_W / 2), "Kapsle", color)
-        intersect(cap, dome(DOME_R, bx, y0, top))
+                                              BZ_TOP + 2.0, PILL_W / 2), "Kapsle", color)
+        intersect(cap, top_surface(bx, 0.15))
         union(cap, finish("kolnierz", rrect_bm(bx - PILL_L / 2 - 0.8, y0 - PILL_W / 2 - 0.8, CAP_BOT,
                                                bx + PILL_L / 2 + 0.8, y0 + PILL_W / 2 + 0.8, CAP_BOT + FLANGE_T,
                                                PILL_W / 2 + 0.8), "tmp", T))
-        sym = tmp("Znak_run", U.prism_bm([(bx + px, y0 + py) for px, py in TRI], top - 3.0, top + 1.0))
-        cut(sym, dome(DOME_R - SYM_D, bx, y0, top))
-        outer_cut = dome(DOME_R, bx, y0, top)
+        sym = tmp("Znak_run", U.prism_bm([(bx + px, y0 + py) for px, py in TRI], BZ_TOP - 3.0, BZ_TOP + 1.0))
+        cut(sym, top_surface(bx, 0.15 + SYM_D))
+        outer_cut = top_surface(bx, 0.15)
         CAP_INFO[k] = ("pill", bx, y0)
     else:
         cap = cyl("Kapsel_" + lab, bx, y0, CAP_BOT, BZ_TOP + 2.0, CAP_R, "Kapsle", color, seg=96)
@@ -1046,7 +1039,10 @@ for i, (k, bx) in enumerate(BTN_X.items()):
     for o in (cap_p, sym_p):
         o.data.transform(Matrix.Translation((0, 0, zc)))
         o.data.update()
-    ztop = (BZ_PILL if kind == "pill" else BZ_TOP) - CAP_BOT
+    if kind == "pill":                        # spód wydruku to bok pigułki przy froncie/tyle, gdzie wierzch jest najniżej
+        ztop = min(top_z_at(YC - PILL_W / 2, 0.15), top_z_at(YC + PILL_W / 2, 0.15)) - ZB - CAP_BOT
+    else:
+        ztop = BZ_TOP - CAP_BOT
     sup = None
     for (xa, xb, r) in ((-FLANGE_T, 0.0, r_fl), (-ztop + 0.6, -FLANGE_T, r_body)):
         a = half + r * s45

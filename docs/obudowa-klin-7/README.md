@@ -103,7 +103,8 @@ Kapsel „run” drukuje się osobno, bo ma inny kolor korpusu: w jednym wydruku
 ### Kapsle
 
 - Okrągłe Ø9,6 („−”, „+”) z żeberkiem blokady po stronie +X. „Run” to pigułka 14 × 9,5, która sama się nie obraca.
-- **Znaki** mają 0,6 mm głębokości mierzonej po normalnej: dno wnęki to powierzchnia kapsla odsunięta o 0,6 mm (dla „run” kula R 24,4 zamiast R 25). Głębokość jest więc stała na całej powierzchni.
+- **Wierzch wszystkich trzech kapsli** to powierzchnia bryły odsunięta o 0,15 mm do środka, więc kapsle przedłużają krzywiznę góry. „Run” leży tak samo jak „+” i „−”, bez wgłębienia wokół. Wcześniej leżał w eliptycznym wgłębieniu 11 × 6 mm i 2 mm głębokości, z wypukłym wierzchem (kula R 25, 0,6 mm pod grzbietem). Porównanie trzech wersji (wypukły w wgłębieniu, na krzywiźnie, wklęsły w wgłębieniu) zrobiłem na renderach przed wyborem.
+- **Znaki** mają 0,6 mm głębokości mierzonej po normalnej: dno wnęki to powierzchnia kapsla odsunięta o kolejne 0,6 mm. Głębokość jest więc stała na całej powierzchni.
 - Znaki są osobnymi bryłami (`kapsle-plus-minus-znaki.stl`, `kapsel-run-znak.stl`), które dokładnie wypełniają wnęki. Wierzch kapsla zostaje 0,15 mm pod powierzchnią skorupy, jak w klinie 6.
 - Gniazdo na trzpień B3F jak w klinie 6. Żebra docisku są tylko na dwóch ściankach, które przy druku na boku stoją pionowo: ±Y w kapslach okrągłych, ±X w „run”, bo ten drukuje się obrócony o 90° wokół osi.
 
@@ -155,7 +156,9 @@ Ustawienia przyjęte w modelu: luz pasowań 0,15 mm, ścianki nośne ≥ 1,2 mm,
 - **Klapka: kołnierzem do stołu**, bez podpór. Język wystaje 1,15 mm poza kołnierz. Wpust łba jest od strony stołu.
 - **Listwa: górną (stykową) powierzchnią do stołu.** Gniazda słupków nad uchami to mosty 5,3 mm, bez podpór.
 - **Kapsle: na boku**, oś kapsla poziomo. Okrągłe mają żeberko blokady na górze. „Run” leży długim bokiem poziomo: wydruk ma 13 mm wysokości zamiast 19, więc wieża czyszcząca jest niższa.
-  - Kopułki drukują się warstwami prostopadłymi do powierzchni, więc bez schodków na wierzchu.
+  - Wierzch okrągłych kapsli drukuje się warstwami prostopadłymi do powierzchni, więc bez schodków.
+  - W „run” krzywizna wierzchu (w poprzek pigułki) biegnie w pionie wydruku, więc przy krawędziach pigułki ścianka jest lekko pochylona względem warstw i mogą wyjść drobne prążki. Na środku wierzch stoi pionowo. Druk pigułki stojącej na krótszym końcu tego by uniknął, ale miałby 19 mm wysokości zamiast 13.
+  - Podpora „run” kończy się 0,6 mm przed wierzchem w jego najniższym miejscu, czyli na bokach pigułki od frontu i tyłu.
   - Pod każdym kapslem jest modelowana podpora (osobna bryła w tym samym pliku co kapsel) ze szczeliną 0,2 mm do kapsla i kołnierza; odrywa się ją po druku.
   - **Druk dwukolorowy, dwa osobne wydruki**: `kapsle-plus-minus.3mf` (biały + czarny) i `kapsel-run.3mf` (pomarańczowy + czarny). Szczegóły w następnej sekcji.
 - Nie ma tu żadnych drobnych zatrzasków ani sprężystych elementów, więc PLA wystarczy.
@@ -172,7 +175,7 @@ Projekty 3MF zawierają już drukarkę **Bambu Lab X2D 0.4**, proces **0.20 mm S
 | projekt | czas | filament 1 / 2 | warstw | przełączeń dysz |
 |---|---|---|---|---|
 | `kapsle-plus-minus.3mf` | ok. 21 min | 2,6 g / 0,8 g | 64 | 26 |
-| `kapsel-run.3mf` | ok. 18 min | 2,0 g / 0,7 g | 60 | 22 |
+| `kapsel-run.3mf` | ok. 18 min | 2,1 g / 0,7 g | 60 | 22 |
 
 Masy są z G-code i obejmują wieżę czyszczącą. Przełączenia dysz występują tylko na warstwach ze znakiem, po dwa na warstwę.
 
