@@ -32,9 +32,9 @@ Pliki do druku:
 | `dno.stl` | płyta dna z koszykiem | biały |
 | `klapka.stl` | klapka ogniw | biały |
 | `listwa.stl` | listwa nośna płytki przycisków | dowolny, niewidoczna |
-| **`kapsle-plus-minus.3mf`** | kapsle „−” i „+” ze znakami i podporami: gotowy projekt Bambu Studio | biały + czarny |
-| **`kapsel-run.3mf`** | kapsel „run” ze znakiem „▶” i podporą: gotowy projekt Bambu Studio | pomarańczowy + czarny |
-| `kapsle-plus-minus.stl`, `kapsle-plus-minus-znaki.stl` | to samo co `kapsle-plus-minus.3mf`, jako dwie części (kapsle z podporami, znaki) | biały, czarny |
+| **`kapsle-plus-minus.3mf`** | kapsle „−” i „+” ze znakami: gotowy projekt Bambu Studio | biały + czarny |
+| **`kapsel-run.3mf`** | kapsel „run” ze znakiem „▶”: gotowy projekt Bambu Studio | pomarańczowy + czarny |
+| `kapsle-plus-minus.stl`, `kapsle-plus-minus-znaki.stl` | to samo co `kapsle-plus-minus.3mf`, jako dwie części (kapsle, znaki) | biały, czarny |
 | `kapsel-run.stl`, `kapsel-run-znak.stl` | to samo co `kapsel-run.3mf` | pomarańczowy, czarny |
 
 Kapsel „run” drukuje się osobno, bo ma inny kolor korpusu: w jednym wydruku byłyby trzy filamenty, a X2D ma dwie dysze, więc doszłoby czyszczenie przy każdej zmianie.
@@ -50,7 +50,7 @@ Kapsel „run” drukuje się osobno, bo ma inny kolor korpusu: w jednym wydruku
 | 5 | kapsle się obracają | żeberko 1,2 × 0,8 mm na boku kapsla w rowku otworu (luz 0,15, obrót najwyżej ok. ±1,6°). Rowek kończy się 1,6 mm pod powierzchnią, z zewnątrz go nie widać |
 | 6 | wkręt płytki głównej wrażliwy na długość, cienkie dno tunelu | płytka główna bez wkrętu: górną krawędzią w dwóch zaczepach, dolną dociskają żebra dna |
 | 7 | detale za drobne na FDM | język klapki 2,0 × 1,2 mm na 28,7 mm przy lewym końcu (był 14 × 2 × 0,8 mm); ucho klapki 8 mm szerokie, 2,0–2,8 mm grube; przylga klapki 1,0 × 1,2 mm; wargi zaczepów 1,2 mm; brak zakładki wokół krawędzi |
-| 8 | schodki na krzywiznach | każda część ma ustaloną pozycję druku (niżej). Kapsle drukują się na boku z modelowanymi podporami. Dno jest płaskie i leży na stole, więc nie ma już krzywizny łagodnie odchodzącej od stołu |
+| 8 | schodki na krzywiznach | każda część ma ustaloną pozycję druku (niżej). Kapsle drukują się na boku, kołnierzem na stole. Dno jest płaskie i leży na stole, więc nie ma już krzywizny łagodnie odchodzącej od stołu |
 
 ## Model
 
@@ -174,15 +174,14 @@ Ustawienia przyjęte w modelu: luz pasowań 0,15 mm, ścianki nośne ≥ 1,2 mm,
 - **Listwa: górną (stykową) powierzchnią do stołu.** Gniazda słupków nad uchami to mosty 5,3 mm, bez podpór.
 - **Kapsle: na boku**, oś kapsla poziomo. Okrągłe mają żeberko blokady na górze. „Run” stoi na krótszym końcu pigułki: oś X kapsla (wzdłuż bryły) jest pionowo, tak samo jak w okrągłych.
   - Wierzch kapsli zależy tylko od położenia w poprzek bryły, a ten kierunek leży w płaszczyźnie warstw. Wierzch jest więc pionową ścianką bez schodków, a krzywiznę rysuje sam obrys warstwy. Dotyczy to też „run”.
-  - Cena za gładki „run”: wydruk ma 16,6 mm wysokości zamiast 13, więc wieża czyszcząca jest wyższa (83 warstwy zamiast 60, ok. 1 min dłużej). Wcześniej pigułka leżała długim bokiem poziomo, a krzywizna jej wierzchu biegła wtedy w pionie wydruku, co dawało ryzyko prążków przy brzegach.
-  - Podpora „run” jest tylko pod dolnym łukiem pigułki i kończy się 0,6 mm przed wierzchem w jego najniższym miejscu nad podporą.
-  - Pod każdym kapslem jest modelowana podpora (osobna bryła w tym samym pliku co kapsel) ze szczeliną 0,2 mm do kapsla i kołnierza; odrywa się ją po druku.
+  - Cena za gładki „run”: wydruk ma 15,6 mm wysokości zamiast 11,8, więc wieża czyszcząca jest wyższa (78 warstw zamiast 59). Wcześniej pigułka leżała długim bokiem poziomo, a krzywizna jej wierzchu biegła wtedy w pionie wydruku, co dawało ryzyko prążków przy brzegach.
+  - Kapsle nie mają modelowanych podpór: leżą krawędzią kołnierza wprost na stole. Wcześniej pod każdym była odrywana podpora (osobna bryła w pliku kapsla), ale przeszkadzała przy wysyłaniu projektu do druku.
   - **Druk dwukolorowy, dwa osobne wydruki**: `kapsle-plus-minus.3mf` (biały + czarny) i `kapsel-run.3mf` (pomarańczowy + czarny). Szczegóły w następnej sekcji.
 - Nie ma tu żadnych drobnych zatrzasków ani sprężystych elementów, więc PLA wystarczy.
 
 ### Kapsle w dwóch kolorach na X2D
 
-Projekty 3MF zawierają już drukarkę **Bambu Lab X2D 0.4**, proces **0.20 mm Standard** i dwa filamenty **Bambu PLA Basic**. Każdy kapsel ze znakiem i podporą jest jednym obiektem z częściami. Korpus i podpora mają filament 1, a znak filament 2.
+Projekty 3MF zawierają już drukarkę **Bambu Lab X2D 0.4**, proces **0.20 mm Standard** i dwa filamenty **Bambu PLA Basic**. Każdy kapsel ze znakiem jest jednym obiektem z częściami. Korpus ma filament 1, a znak filament 2. Podpory slicera są wyłączone.
 
 1. W Bambu Studio: **Plik → Otwórz projekt** i wybrać `kapsle-plus-minus.3mf` (albo `kapsel-run.3mf`). Na liście obiektów każda część ma swój numer filamentu, a w podglądzie widać kolory: biały/czarny albo pomarańczowy/czarny.
 2. **Filamenty** po lewej: kliknąć ikonę synchronizacji z drukarką albo przy wysyłaniu przypisać filament 1 do szpuli białej (pomarańczowej), a filament 2 do czarnej w AMS.
@@ -191,8 +190,8 @@ Projekty 3MF zawierają już drukarkę **Bambu Lab X2D 0.4**, proces **0.20 mm S
 
 | projekt | czas | filament 1 / 2 | warstw | przełączeń dysz |
 |---|---|---|---|---|
-| `kapsle-plus-minus.3mf` | ok. 21 min | 2,6 g / 0,8 g | 64 | 26 |
-| `kapsel-run.3mf` | ok. 19 min | 2,4 g / 0,7 g | 83 | 22 |
+| `kapsle-plus-minus.3mf` | ok. 20 min | 2,3 g / 0,8 g | 59 | 26 |
+| `kapsel-run.3mf` | ok. 18,5 min | 2,2 g / 0,7 g | 78 | 22 |
 
 Masy są z G-code i obejmują wieżę czyszczącą. Przełączenia dysz występują tylko na warstwach ze znakiem, po dwa na warstwę.
 
@@ -225,7 +224,7 @@ Kolejność montażu:
 3. **Luz 0,15 mm** przy kapslach i klapce zakłada dobrze skalibrowany przepływ. Przy nadmiarze materiału kapsle mogą ocierać o otwory.
 4. Rowek blokady osłabia ściankę przy otworze kapsla; nad rowkiem zostaje 1,6 mm materiału.
 5. **Prawy przedni wkręt dna** nie stoi w środku zaokrąglenia (ścianka gniazd styków), więc ma najmniej materiału za wpustem łba: 0,55 mm na samym spodzie. Przy pierwszym wkręcaniu dokręcać ostrożnie. Pozostałe trzy mają 2,7 mm.
-6. Podpory kapsli mają szczelinę 0,2 mm. Jeśli slicer połączy je z kapslem (zależnie od wysokości warstwy), trzeba będzie zwiększyć szczelinę (`SUP_GAP`).
+6. Kapsle leżą na stole bez podpór, stykając się z nim tylko krawędzią kołnierza. Korpus kapsla ma promień o 1,1 mm mniejszy od kołnierza (w „run” o 0,8 mm), więc jego spód jest nawisem nad stołem. Jeśli dolna część wyjdzie postrzępiona albo kapsel będzie się przewracał, włączyć w Bambu Studio podpory od stołu albo brim.
 7. Ryzyka styków i ogniw z klina 6 (grubość blachy, sprężyny) zostają.
 8. Projekty 3MF sprawdziłem cięciem z wiersza poleceń Bambu Studio, a nie otwarciem w oknie programu.
 

@@ -209,7 +209,6 @@ C_ORANGE = (0.95, 0.45, 0.15, 1)
 C_HATCH = (0.93, 0.93, 0.91, 1)
 C_SYM = (0.05, 0.05, 0.06, 1)               # czarne ikony na wszystkich kapslach
 C_FRAME = (0.80, 0.30, 0.30, 1)
-C_SUP = (0.75, 0.75, 0.55, 1)
 T = (1, 1, 1, 1)
 
 
@@ -816,16 +815,6 @@ def socket(cap, bx, y0):
         union(cap, box("zebro", bx - SOCK_RIB_W / 2, y0 + a_0, CAP_BOT + 0.4, bx + SOCK_RIB_W / 2, y0 + a_1, SW_TOP + 0.06))
 
 
-def top_z_at(y, d):
-    """Wysokość (świat) powierzchni bryły odsuniętej o d do środka nad punktem y (górna z przecięć przekroju z pionem)."""
-    pts = W6.section((d, d, d))
-    zs = []
-    for (ya, za), (yb, zb) in zip(pts, pts[1:] + pts[:1]):
-        if (ya - y) * (yb - y) <= 0 and ya != yb:
-            zs.append(za + (zb - za) * (y - ya) / (yb - ya))
-    return max(zs)
-
-
 SYM_BAR_L, SYM_BAR_W = 5.0, 1.2
 TRI = [(-1.9, -2.4), (2.6, 0.0), (-1.9, 2.4)]
 CAP_INFO = {}
@@ -1036,22 +1025,13 @@ pr_hatch = printed_copy(hatch, Matrix.Identity(4), "druk_klapka")
 pr_frame = printed_copy(frame, P_FRAME, "druk_listwa")
 drop_to_bed([pr_frame])
 
-# kapsle: na boku (oś kapsla poziomo wzdłuż X), odrywane podpory pod dolną częścią. Okrągłe: żeberko blokady na górze.
-# Oś X kapsla (wzdłuż bryły) stoi pionowo, więc krzywizna wierzchu (zależna tylko od y) leży w płaszczyźnie warstw:
-# wierzch bez schodków. „Run” stoi więc długim wymiarem pigułki pionowo (wydruk ok. 19 mm zamiast 13, wyższa wieża
-# czyszcząca); podpora tylko pod dolnym łukiem pigułki.
-SUP_GAP = 0.2
+# kapsle: na boku (oś kapsla poziomo wzdłuż X), bez modelowanych podpór: kołnierz leży na stole. Okrągłe: żeberko
+# blokady na górze. Oś X kapsla (wzdłuż bryły) stoi pionowo, więc krzywizna wierzchu (zależna tylko od y) leży
+# w płaszczyźnie warstw: wierzch bez schodków. „Run” stoi więc długim wymiarem pigułki pionowo (wydruk 15,6 mm
+# zamiast 11,8, wyższa wieża czyszcząca).
 CAP_PRINT_Y = {"minus": 0.0, "plus": 18.0, "run": 42.0}      # +/- drukowane razem, „run” osobno (inny kolor)
 
-
-def circle_yz(yc_, zc, r, n=48):
-    """Okrąg w płaszczyźnie YZ z dwóch półokręgów, przeciwnie do wskazówek zegara."""
-    pts = [(yc_ + r * math.cos(a), zc + r * math.sin(a)) for a in [-math.pi / 2 + math.pi * j / n for j in range(n + 1)]]
-    pts += [(yc_ + r * math.cos(a), zc + r * math.sin(a)) for a in [math.pi / 2 + math.pi * j / n for j in range(n + 1)]]
-    return pts
-
-
-pr_caps, pr_syms, pr_sups = [], [], []
+pr_caps, pr_syms = [], []
 for i, (k, bx) in enumerate(BTN_X.items()):
     kind, cx, cy = CAP_INFO[k]
     wx, wy, wz = (M_BTN @ Vector((cx, cy, CAP_BOT))).to_tuple()
@@ -1060,29 +1040,13 @@ for i, (k, bx) in enumerate(BTN_X.items()):
     cap_p = printed_copy(caps[i], Mp, "druk_" + caps[i].name)
     sym_p = printed_copy(syms[i], Mp, "druk_" + syms[i].name)
     half = PILL_L / 2 - PILL_W / 2 if kind == "pill" else 0.0     # połowa prostego odcinka pigułki (pionowo)
-    r_body = PILL_W / 2 if kind == "pill" else CAP_R
-    r_fl = r_body + 0.8 if kind == "pill" else CAP_FLANGE_R
-    zc = r_fl + SUP_GAP + 0.8                 # oś dolnego łuku nad stołem (pod kołnierzem 0,8 mm podpory)
+    r_fl = PILL_W / 2 + 0.8 if kind == "pill" else CAP_FLANGE_R
+    zc = r_fl                                 # oś dolnego łuku nad stołem: kołnierz dotyka stołu
     for o in (cap_p, sym_p):
         o.data.transform(Matrix.Translation((0, 0, zc + half)))
         o.data.update()
-    if kind == "pill":                        # podpora sięga do |y| = r·sin45°, gdzie wierzch pigułki jest najniżej
-        ztop = min(top_z_at(YC - r_body * s45, 0.15), top_z_at(YC + r_body * s45, 0.15)) - ZB - CAP_BOT
-    else:
-        ztop = BZ_TOP - CAP_BOT
-    sup = None
-    for (xa, xb, r) in ((-FLANGE_T, 0.0, r_fl), (-ztop + 0.6, -FLANGE_T, r_body)):
-        a = r * s45
-        blk_ = prism_x("podpora", [(yc_ - a, 0.0), (yc_ + a, 0.0), (yc_ + a, zc - r * s45), (yc_ - a, zc - r * s45)], xa, xb)
-        cut(blk_, prism_x("podpora_c", circle_yz(yc_, zc, r + SUP_GAP), xa - 1, xb + 1))
-        if sup is None:
-            sup = blk_
-        else:
-            union(sup, blk_)
-    regroup(sup, "Druk", C_SUP, "druk_podpora_" + k)
     pr_caps.append(cap_p)
     pr_syms.append(sym_p)
-    pr_sups.append(sup)
 
 write_stl(OUT / "skorupa.stl", [pr_shell])
 write_stl(OUT / "dno.stl", [pr_plate])
@@ -1092,11 +1056,11 @@ write_stl(OUT / "listwa.stl", [pr_frame])
 # przypisanymi filamentami: make_3mf.py
 PM, RUN = [0, 2], [1]                         # indeksy w BTN_X: minus, run, plus
 assert list(BTN_X) == ["minus", "run", "plus"]
-write_stl(OUT / "kapsle-plus-minus.stl", [pr_caps[j] for j in PM] + [pr_sups[j] for j in PM])
+write_stl(OUT / "kapsle-plus-minus.stl", [pr_caps[j] for j in PM])
 write_stl(OUT / "kapsle-plus-minus-znaki.stl", [pr_syms[j] for j in PM])
-write_stl(OUT / "kapsel-run.stl", [pr_caps[j] for j in RUN] + [pr_sups[j] for j in RUN])
+write_stl(OUT / "kapsel-run.stl", [pr_caps[j] for j in RUN])
 write_stl(OUT / "kapsel-run-znak.stl", [pr_syms[j] for j in RUN])
-for o in [pr_shell, pr_plate, pr_hatch, pr_frame] + pr_caps + pr_syms + pr_sups:
+for o in [pr_shell, pr_plate, pr_hatch, pr_frame] + pr_caps + pr_syms:
     o.hide_render = True
     o.hide_viewport = True
 
