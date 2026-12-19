@@ -31,8 +31,7 @@ WHITE, BLACK = "#FFFFFF", "#000000"   # kolory Bambu PLA Basic: Jade White, Blac
 
 # projekt: (plik 3MF, [(plik STL, kolor filamentu)]); kolejne kolory to filamenty 1, 2, ...
 JOBS = [
-    ("kapsle-plus-minus.3mf", [("kapsle-plus-minus.stl", WHITE), ("kapsle-plus-minus-znaki.stl", BLACK)]),
-    ("kapsel-run.3mf", [("kapsel-run.stl", WHITE), ("kapsel-run-znak.stl", BLACK)]),
+    ("kapsle.3mf", [("kapsle.stl", WHITE), ("kapsle-znaki.stl", BLACK)]),
 ]
 
 

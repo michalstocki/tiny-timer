@@ -1090,7 +1090,7 @@ drop_to_bed([pr_frame])
 # blokady na górze. Oś X kapsla (wzdłuż bryły) stoi pionowo, więc krzywizna wierzchu (zależna tylko od y) leży
 # w płaszczyźnie warstw: wierzch bez schodków. „Run” stoi więc długim wymiarem pigułki pionowo (wydruk 15,6 mm
 # zamiast 11,8, wyższa wieża czyszcząca).
-CAP_PRINT_Y = {"minus": 0.0, "plus": 18.0, "run": 42.0}      # +/- drukowane razem, „run” osobno (inny kolor)
+CAP_PRINT_Y = {"minus": 0.0, "plus": 18.0, "run": 36.0}      # wszystkie trzy w jednym wydruku, ok. 6 mm odstępu
 
 pr_caps, pr_syms = [], []
 for i, (k, bx) in enumerate(BTN_X.items()):
@@ -1113,14 +1113,10 @@ write_stl(OUT / "skorupa.stl", [pr_shell])
 write_stl(OUT / "dno.stl", [pr_plate])
 write_stl(OUT / "klapka.stl", [pr_hatch])
 write_stl(OUT / "listwa.stl", [pr_frame])
-# kapsle w dwóch zestawach (osobne wydruki): +/- i „run”, wszystkie białe ze znakami czarnymi; złożenie w projekty 3MF z
+# kapsle w jednym wydruku: wszystkie trzy białe, znaki czarne (osobny plik = osobny filament); złożenie w projekt 3MF z
 # przypisanymi filamentami: make_3mf.py
-PM, RUN = [0, 2], [1]                         # indeksy w BTN_X: minus, run, plus
-assert list(BTN_X) == ["minus", "run", "plus"]
-write_stl(OUT / "kapsle-plus-minus.stl", [pr_caps[j] for j in PM])
-write_stl(OUT / "kapsle-plus-minus-znaki.stl", [pr_syms[j] for j in PM])
-write_stl(OUT / "kapsel-run.stl", [pr_caps[j] for j in RUN])
-write_stl(OUT / "kapsel-run-znak.stl", [pr_syms[j] for j in RUN])
+write_stl(OUT / "kapsle.stl", pr_caps)
+write_stl(OUT / "kapsle-znaki.stl", pr_syms)
 for o in [pr_shell, pr_plate, pr_hatch, pr_frame] + pr_caps + pr_syms:
     o.hide_render = True
     o.hide_viewport = True

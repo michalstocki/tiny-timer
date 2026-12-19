@@ -12,7 +12,7 @@ Płytka przycisków dostaje **listwę nośną**, a kapsle **blokadę obrotu** i 
 /Applications/Blender.app/Contents/MacOS/Blender --background --python tools/enclosure/build_wedge7.py                 # -> docs/obudowa-klin-7/
 /Applications/Blender.app/Contents/MacOS/Blender --background --python tools/enclosure/build_wedge7.py -- --norender   # bez renderów
 /Applications/Blender.app/Contents/MacOS/Blender --background docs/obudowa-klin-7/obudowa-klin-7.blend --python tools/enclosure/check_wedge7.py
-python3 tools/enclosure/make_3mf.py --check   # projekty Bambu Studio 3MF z kolorami (po build_wedge7.py), z próbnym cięciem
+python3 tools/enclosure/make_3mf.py --check   # projekt Bambu Studio 3MF z kolorami (po build_wedge7.py), z próbnym cięciem
 TT_BB_EXTRA=2 TT_OUT=/tmp/k7tt /Applications/Blender.app/Contents/MacOS/Blender --background --python tools/enclosure/build_wedge7.py -- --norender   # podgląd z płytką TT-BTN 54 mm
 ```
 
@@ -20,7 +20,7 @@ Skrypty:
 - [`build_wedge7.py`](../../tools/enclosure/build_wedge7.py): model, pliki do druku już ułożone w pozycji druku.
 - [`render_wedge7.py`](../../tools/enclosure/render_wedge7.py): rendery.
 - [`check_wedge7.py`](../../tools/enclosure/check_wedge7.py): kolizje, składanie, dostęp wkrętaka, materiał nad otworami, nawisy.
-- [`make_3mf.py`](../../tools/enclosure/make_3mf.py): projekty 3MF do druku dwukolorowego, składane wierszem poleceń Bambu Studio (profil X2D 0.4, 0.20 mm Standard, Bambu PLA Basic). Opcja `--check` tnie każdy projekt i podaje czas, masę i liczbę przełączeń dysz.
+- [`make_3mf.py`](../../tools/enclosure/make_3mf.py): projekt 3MF do druku dwukolorowego (kapsle), składany wierszem poleceń Bambu Studio (profil X2D 0.4, 0.20 mm Standard, Bambu PLA Basic). Opcja `--check` tnie każdy projekt i podaje czas, masę i liczbę przełączeń dysz.
 
 Bryłę liczy dalej `wedge6_geom.py`, układ wnętrza `wedge5_solver.py`.
 
@@ -32,12 +32,10 @@ Pliki do druku:
 | `dno.stl` | płyta dna z koszykiem | biały |
 | `klapka.stl` | klapka ogniw | biały |
 | `listwa.stl` | listwa nośna płytki przycisków | dowolny, niewidoczna |
-| **`kapsle-plus-minus.3mf`** | kapsle „−” i „+” ze znakami: gotowy projekt Bambu Studio | biały + czarny |
-| **`kapsel-run.3mf`** | kapsel „run” ze znakiem „▶”: gotowy projekt Bambu Studio | biały + czarny |
-| `kapsle-plus-minus.stl`, `kapsle-plus-minus-znaki.stl` | to samo co `kapsle-plus-minus.3mf`, jako dwie części (kapsle, znaki) | biały, czarny |
-| `kapsel-run.stl`, `kapsel-run-znak.stl` | to samo co `kapsel-run.3mf` | biały, czarny |
+| **`kapsle.3mf`** | wszystkie trzy kapsle („−”, „+”, „run”) ze znakami: gotowy projekt Bambu Studio | biały + czarny |
+| `kapsle.stl`, `kapsle-znaki.stl` | to samo co `kapsle.3mf`, jako dwie części (kapsle, znaki) | biały, czarny |
 
-Wszystkie trzy kapsle są białe z czarnymi znakami. Kapsel „run” ma osobny projekt, bo wcześniej był pomarańczowy i w jednym wydruku byłyby trzy filamenty. Teraz kolory są te same, więc oba projekty można wydrukować jeden po drugim z tymi samymi szpulami.
+Wszystkie trzy kapsle są białe z czarnymi znakami, więc drukują się razem, w jednym projekcie.
 
 ## Co się zmieniło i dlaczego (uwagi z wydruku klina 6)
 
@@ -110,7 +108,7 @@ Wszystkie trzy kapsle są białe z czarnymi znakami. Kapsel „run” ma osobny 
   - Grubość jest wielokrotnością 0,2 mm, bo przy druku na boku jedno ramię „+” powstaje z warstw 0,2 mm, a drugie z linii dyszy 0,4 mm. 0,8 mm to dwie linie, czyli najcieńszy znak, który drukuje się pewnie.
   - „Play” ma obrys 3,75 × 4,0 mm (był 4,5 × 4,8) i narożniki zaokrąglone promieniem 0,5 mm. Trójkąt jest przy tym powiększony tak, żeby zaokrąglony miał ten sam obrys i położenie co ostry.
   - Warianty grubości, długości i zaokrągleń porównałem na rysunkach w skali przed wyborem.
-- Znaki są osobnymi bryłami (`kapsle-plus-minus-znaki.stl`, `kapsel-run-znak.stl`), które dokładnie wypełniają wnęki. Wierzch kapsla zostaje 0,15 mm pod powierzchnią skorupy, jak w klinie 6.
+- Znaki są osobnymi bryłami (w pliku `kapsle-znaki.stl`), które dokładnie wypełniają wnęki. Wierzch kapsla zostaje 0,15 mm pod powierzchnią skorupy, jak w klinie 6.
 - Gniazdo na trzpień B3F jak w klinie 6. Żebra docisku są tylko na dwóch ściankach, które przy druku na boku stoją pionowo: ±Y we wszystkich trzech kapslach.
 
 ### Klapka (w płaskiej płycie dna)
@@ -181,26 +179,25 @@ Ustawienia przyjęte w modelu: luz pasowań 0,15 mm, ścianki nośne ≥ 1,2 mm,
   - Wierzch kapsli zależy tylko od położenia w poprzek bryły, a ten kierunek leży w płaszczyźnie warstw. Wierzch jest więc pionową ścianką bez schodków, a krzywiznę rysuje sam obrys warstwy. Dotyczy to też „run”.
   - Cena za gładki „run”: wydruk ma 15,6 mm wysokości zamiast 11,8, więc wieża czyszcząca jest wyższa (78 warstw zamiast 59). Wcześniej pigułka leżała długim bokiem poziomo, a krzywizna jej wierzchu biegła wtedy w pionie wydruku, co dawało ryzyko prążków przy brzegach.
   - Kapsle nie mają modelowanych podpór: leżą krawędzią kołnierza wprost na stole. Wcześniej pod każdym była odrywana podpora (osobna bryła w pliku kapsla), ale przeszkadzała przy wysyłaniu projektu do druku.
-  - **Druk dwukolorowy, dwa osobne wydruki**: `kapsle-plus-minus.3mf` (biały + czarny) i `kapsel-run.3mf` (biały + czarny). Szczegóły w następnej sekcji.
+  - **Druk dwukolorowy, jeden wydruk**: `kapsle.3mf` (biały + czarny). Szczegóły w następnej sekcji.
 - Nie ma tu żadnych drobnych zatrzasków ani sprężystych elementów, więc PLA wystarczy.
 
 ### Kapsle w dwóch kolorach na X2D
 
-Projekty 3MF zawierają już drukarkę **Bambu Lab X2D 0.4**, proces **0.20 mm Standard** i dwa filamenty **Bambu PLA Basic**. Każdy kapsel ze znakiem jest jednym obiektem z częściami. Korpus ma filament 1, a znak filament 2. Podpory slicera są wyłączone.
+Projekt 3MF zawiera już drukarkę **Bambu Lab X2D 0.4**, proces **0.20 mm Standard** i dwa filamenty **Bambu PLA Basic**. Kapsle ze znakami są jednym obiektem z dwiema częściami: korpusy mają filament 1, a znaki filament 2. Podpory slicera są wyłączone.
 
-1. W Bambu Studio: **Plik → Otwórz projekt** i wybrać `kapsle-plus-minus.3mf` (albo `kapsel-run.3mf`). Na liście obiektów każda część ma swój numer filamentu, a w podglądzie widać kolory: biały korpus i czarny znak.
+1. W Bambu Studio: **Plik → Otwórz projekt** i wybrać `kapsle.3mf`. Na liście obiektów każda część ma swój numer filamentu, a w podglądzie widać kolory: białe korpusy i czarne znaki.
 2. **Filamenty** po lewej: kliknąć ikonę synchronizacji z drukarką albo przy wysyłaniu przypisać filament 1 do szpuli białej, a filament 2 do czarnej w AMS.
 3. **Przydział do dysz**: projekt ma tryb automatyczny (najmniej czyszczenia). Wtedy każdy kolor dostaje własną dyszę: korpus lewą (direct drive), znak prawą (bowden), więc między kolorami nie ma przepłukiwania, jest tylko przełączenie dyszy i wieża czyszcząca. Nie używać trybu „jakość” (prawa dysza tylko do podpór).
 4. **Pokroić** i wysłać. Próbne cięcie z wiersza poleceń (`make_3mf.py --check`) daje:
 
 | projekt | czas | filament 1 / 2 | warstw | przełączeń dysz |
 |---|---|---|---|---|
-| `kapsle-plus-minus.3mf` | ok. 17,5 min | 2,1 g / 0,5 g | 59 | 18 |
-| `kapsel-run.3mf` | ok. 18 min | 2,2 g / 0,6 g | 78 | 20 |
+| `kapsle.3mf` | ok. 24 min | 3,1 g / 0,9 g | 78 | 30 |
 
-Masy są z G-code i obejmują wieżę czyszczącą. Przełączenia dysz występują tylko na warstwach ze znakiem, po dwa na warstwę.
+Masy są z G-code i obejmują wieżę czyszczącą. Przełączenia dysz występują tylko na warstwach ze znakiem, po jednym na warstwę.
 
-Bez plików 3MF (inny slicer albo zmiana profilu): wczytać razem `kapsle-plus-minus.stl` i `kapsle-plus-minus-znaki.stl`. Slicer zapyta, czy wczytać je jako jeden obiekt z wieloma częściami: odpowiedzieć „tak”. Potem części ze znakami przypisać czarny filament. Dla „run” to samo z `kapsel-run.stl` i `kapsel-run-znak.stl`.
+Bez pliku 3MF (inny slicer albo zmiana profilu): wczytać razem `kapsle.stl` i `kapsle-znaki.stl`. Slicer zapyta, czy wczytać je jako jeden obiekt z wieloma częściami: odpowiedzieć „tak”. Potem części ze znakami przypisać czarny filament.
 
 Pozostałe części są jednokolorowe (białe), wystarczą pliki STL.
 
@@ -231,7 +228,7 @@ Kolejność montażu:
 5. **Prawy przedni wkręt dna** nie stoi w środku zaokrąglenia (ścianka gniazd styków), więc ma najmniej materiału za wpustem łba: 0,55 mm na samym spodzie. Przy pierwszym wkręcaniu dokręcać ostrożnie. Pozostałe trzy mają 2,7 mm.
 6. Kapsle leżą na stole bez podpór, stykając się z nim tylko krawędzią kołnierza. Korpus kapsla ma promień o 1,1 mm mniejszy od kołnierza (w „run” o 0,8 mm), więc jego spód jest nawisem nad stołem. Jeśli dolna część wyjdzie postrzępiona albo kapsel będzie się przewracał, włączyć w Bambu Studio podpory od stołu albo brim.
 7. Ryzyka styków i ogniw z klina 6 (grubość blachy, sprężyny) zostają.
-8. Projekty 3MF sprawdziłem cięciem z wiersza poleceń Bambu Studio, a nie otwarciem w oknie programu.
+8. Projekt 3MF sprawdziłem cięciem z wiersza poleceń Bambu Studio, a nie otwarciem w oknie programu.
 
 ## Rendery
 
