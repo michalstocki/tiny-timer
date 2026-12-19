@@ -205,7 +205,6 @@ scene = U.init_scene()
 C_SHELL = (0.93, 0.93, 0.91, 1)            # biały: skorupa, dno, klapka, kapsle +/-
 C_BODY = C_SHELL
 C_DARK = (0.22, 0.24, 0.27, 1)
-C_ORANGE = (0.95, 0.45, 0.15, 1)
 C_HATCH = (0.93, 0.93, 0.91, 1)
 C_SYM = (0.05, 0.05, 0.06, 1)               # czarne ikony na wszystkich kapslach
 C_FRAME = (0.80, 0.30, 0.30, 1)
@@ -815,12 +814,76 @@ def socket(cap, bx, y0):
         union(cap, box("zebro", bx - SOCK_RIB_W / 2, y0 + a_0, CAP_BOT + 0.4, bx + SOCK_RIB_W / 2, y0 + a_1, SW_TOP + 0.06))
 
 
-SYM_BAR_L, SYM_BAR_W = 5.0, 1.2
-TRI = [(-1.9, -2.4), (2.6, 0.0), (-1.9, 2.4)]
+SYM_BAR_L, SYM_BAR_W = 3.6, 0.8                # „+” i „−”: ramiona 3,6 × 0,8 (grubość co 0,2: jedno ramię „+” to warstwy, drugie linie)
+SYM_BAR_R = SYM_BAR_W / 2                     # końce ramion w pełni zaokrąglone; środek krzyża ostry
+TRI_W, TRI_H, TRI_CX = 3.75, 4.0, 0.35         # „play”: obrys 3,75 × 4,0 (był 4,5 × 4,8), środek obrysu 0,35 w prawo od osi
+TRI = [(TRI_CX - TRI_W / 2, -TRI_H / 2), (TRI_CX + TRI_W / 2, 0.0), (TRI_CX - TRI_W / 2, TRI_H / 2)]
+TRI_R = 0.5                                   # zaokrąglenie narożników „play”; obrys i położenie jak ostrego TRI
+
+
+def fillet_pts(pts, radii, seg=10):
+    """Wielokąt (przeciwnie do wskazówek zegara) z narożnikami zaokrąglonymi łukami stycznymi do obu boków."""
+    out = []
+    n = len(pts)
+    for i in range(n):
+        (ax, ay), (px, py), (bx_, by_) = pts[i - 1], pts[i], pts[(i + 1) % n]
+        r = radii[i]
+        if r <= 0:
+            out.append((px, py))
+            continue
+        ux, uy = ax - px, ay - py
+        lu = math.hypot(ux, uy)
+        ux, uy = ux / lu, uy / lu
+        vx, vy = bx_ - px, by_ - py
+        lv = math.hypot(vx, vy)
+        vx, vy = vx / lv, vy / lv
+        th = math.acos(max(-1.0, min(1.0, ux * vx + uy * vy)))
+        hx, hy = ux + vx, uy + vy
+        lh = math.hypot(hx, hy)
+        cx_, cy_ = px + hx / lh * r / math.sin(th / 2), py + hy / lh * r / math.sin(th / 2)
+        d = r / math.tan(th / 2)
+        a1 = math.atan2(py + uy * d - cy_, px + ux * d - cx_)
+        a2 = math.atan2(py + vy * d - cy_, px + vx * d - cx_)
+        da = (a2 - a1 + math.pi) % (2 * math.pi) - math.pi
+        out += [(cx_ + r * math.cos(a1 + da * j / seg), cy_ + r * math.sin(a1 + da * j / seg)) for j in range(seg + 1)]
+    clean = []
+    for q in out:                             # styczne punkty sąsiednich łuków mogą się pokrywać (pełne zaokrąglenie)
+        if not clean or math.dist(q, clean[-1]) > 1e-4:
+            clean.append(q)
+    if math.dist(clean[0], clean[-1]) <= 1e-4:
+        clean.pop()
+    return clean
+
+
+def bbox2(pts):
+    xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+    return min(xs), max(xs), min(ys), max(ys)
+
+
+def rounded_tri(tri, r):
+    """Trójkąt z zaokrąglonymi narożnikami, powiększony i dosunięty tak, by obrys i położenie zostały jak ostrego."""
+    x0, x1, y0_, y1 = bbox2(tri)
+    cx_, cy_ = (x0 + x1) / 2, (y0_ + y1) / 2
+    lo, hi = 1.0, 2.0
+    for _ in range(40):
+        k = (lo + hi) / 2
+        a0, a1, _, _ = bbox2(fillet_pts([(cx_ + (x - cx_) * k, cy_ + (y - cy_) * k) for x, y in tri], [r] * 3, seg=40))
+        lo, hi = (k, hi) if a1 - a0 < x1 - x0 else (lo, k)
+    pts = fillet_pts([(cx_ + (x - cx_) * lo, cy_ + (y - cy_) * lo) for x, y in tri], [r] * 3)
+    dx = x0 - bbox2(pts)[0]
+    return [(x + dx, y) for x, y in pts]
+
+
+def sym_outline(lab):
+    a, b, r = SYM_BAR_L / 2, SYM_BAR_W / 2, SYM_BAR_R
+    if lab == "-":
+        return fillet_pts([(-a, -b), (a, -b), (a, b), (-a, b)], [r] * 4)
+    return fillet_pts([(-a, -b), (-b, -b), (-b, -a), (b, -a), (b, -b), (a, -b), (a, b), (b, b), (b, a), (-b, a), (-b, b), (-a, b)],
+                      [r, 0, r, r, 0, r, r, 0, r, r, 0, r])
 CAP_INFO = {}
 for k, bx in BTN_X.items():
     lab = BTN_LABEL[k]
-    color = {"minus": C_BODY, "run": C_ORANGE, "plus": C_BODY}[k]
+    color = C_BODY                            # wszystkie kapsle białe, znaki czarne
     y0 = BB_D / 2
     if k == "run":
         cap = finish("Kapsel_run", rrect_bm(bx - PILL_L / 2, y0 - PILL_W / 2, CAP_BOT, bx + PILL_L / 2, y0 + PILL_W / 2,
@@ -829,7 +892,7 @@ for k, bx in BTN_X.items():
         union(cap, finish("kolnierz", rrect_bm(bx - PILL_L / 2 - 0.8, y0 - PILL_W / 2 - 0.8, CAP_BOT,
                                                bx + PILL_L / 2 + 0.8, y0 + PILL_W / 2 + 0.8, CAP_BOT + FLANGE_T,
                                                PILL_W / 2 + 0.8), "tmp", T))
-        sym = tmp("Znak_run", U.prism_bm([(bx + px, y0 + py) for px, py in TRI], BZ_TOP - 3.0, BZ_TOP + 1.0))
+        sym = tmp("Znak_run", U.prism_bm([(bx + px, y0 + py) for px, py in rounded_tri(TRI, TRI_R)], BZ_TOP - 3.0, BZ_TOP + 1.0))
         cut(sym, top_surface(bx, 0.15 + SYM_D))
         outer_cut = top_surface(bx, 0.15)
         CAP_INFO[k] = ("pill", bx, y0)
@@ -839,9 +902,7 @@ for k, bx in BTN_X.items():
         union(cap, cyl("kolnierz", bx, y0, CAP_BOT, CAP_BOT + FLANGE_T, CAP_FLANGE_R, seg=96),
               box("zeberko", bx + CAP_R - 0.3, y0 - KEY_W / 2, CAP_BOT + 0.5, bx + CAP_R + KEY_D, y0 + KEY_W / 2,
                   BZ_TOP - KEY_SKIN - 0.25 - CLR))
-        sym = box("Znak_" + lab, bx - SYM_BAR_L / 2, y0 - SYM_BAR_W / 2, BZ_TOP - 3.0, bx + SYM_BAR_L / 2, y0 + SYM_BAR_W / 2, BZ_TOP + 1.0)
-        if lab == "+":
-            union(sym, box("p2", bx - SYM_BAR_W / 2, y0 - SYM_BAR_L / 2, BZ_TOP - 3.0, bx + SYM_BAR_W / 2, y0 + SYM_BAR_L / 2, BZ_TOP + 1.0))
+        sym = tmp("Znak_" + lab, U.prism_bm([(bx + px, y0 + py) for px, py in sym_outline(lab)], BZ_TOP - 3.0, BZ_TOP + 1.0))
         cut(sym, top_surface(bx, 0.15 + SYM_D))
         outer_cut = top_surface(bx, 0.15)
         CAP_INFO[k] = ("round", bx, y0)
@@ -1052,7 +1113,7 @@ write_stl(OUT / "skorupa.stl", [pr_shell])
 write_stl(OUT / "dno.stl", [pr_plate])
 write_stl(OUT / "klapka.stl", [pr_hatch])
 write_stl(OUT / "listwa.stl", [pr_frame])
-# kapsle w dwóch zestawach (osobne wydruki): białe +/- i pomarańczowy „run”, znaki czarne; złożenie w projekty 3MF z
+# kapsle w dwóch zestawach (osobne wydruki): +/- i „run”, wszystkie białe ze znakami czarnymi; złożenie w projekty 3MF z
 # przypisanymi filamentami: make_3mf.py
 PM, RUN = [0, 2], [1]                         # indeksy w BTN_X: minus, run, plus
 assert list(BTN_X) == ["minus", "run", "plus"]

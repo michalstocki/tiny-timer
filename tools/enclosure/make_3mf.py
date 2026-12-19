@@ -27,12 +27,12 @@ PROFILES = APP / "Contents/Resources/profiles/BBL"
 MACHINE = "Bambu Lab X2D 0.4 nozzle"
 PROCESS = "0.20mm Standard @BBL X2D"
 FILAMENT = "Bambu PLA Basic @BBL X2D 0.4 nozzle"
-WHITE, BLACK, ORANGE = "#FFFFFF", "#000000", "#FF6A13"   # kolory Bambu PLA Basic: Jade White, Black, Orange
+WHITE, BLACK = "#FFFFFF", "#000000"   # kolory Bambu PLA Basic: Jade White, Black
 
 # projekt: (plik 3MF, [(plik STL, kolor filamentu)]); kolejne kolory to filamenty 1, 2, ...
 JOBS = [
     ("kapsle-plus-minus.3mf", [("kapsle-plus-minus.stl", WHITE), ("kapsle-plus-minus-znaki.stl", BLACK)]),
-    ("kapsel-run.3mf", [("kapsel-run.stl", ORANGE), ("kapsel-run-znak.stl", BLACK)]),
+    ("kapsel-run.3mf", [("kapsel-run.stl", WHITE), ("kapsel-run-znak.stl", BLACK)]),
 ]
 
 
