@@ -33,11 +33,11 @@ Pliki do druku:
 | `klapka.stl` | klapka ogniw | biały |
 | `listwa.stl` | listwa nośna płytki przycisków | dowolny, niewidoczna |
 | **`kapsle-plus-minus.3mf`** | kapsle „−” i „+” ze znakami: gotowy projekt Bambu Studio | biały + czarny |
-| **`kapsel-run.3mf`** | kapsel „run” ze znakiem „▶”: gotowy projekt Bambu Studio | pomarańczowy + czarny |
+| **`kapsel-run.3mf`** | kapsel „run” ze znakiem „▶”: gotowy projekt Bambu Studio | biały + czarny |
 | `kapsle-plus-minus.stl`, `kapsle-plus-minus-znaki.stl` | to samo co `kapsle-plus-minus.3mf`, jako dwie części (kapsle, znaki) | biały, czarny |
-| `kapsel-run.stl`, `kapsel-run-znak.stl` | to samo co `kapsel-run.3mf` | pomarańczowy, czarny |
+| `kapsel-run.stl`, `kapsel-run-znak.stl` | to samo co `kapsel-run.3mf` | biały, czarny |
 
-Kapsel „run” drukuje się osobno, bo ma inny kolor korpusu: w jednym wydruku byłyby trzy filamenty, a X2D ma dwie dysze, więc doszłoby czyszczenie przy każdej zmianie.
+Wszystkie trzy kapsle są białe z czarnymi znakami. Kapsel „run” ma osobny projekt, bo wcześniej był pomarańczowy i w jednym wydruku byłyby trzy filamenty. Teraz kolory są te same, więc oba projekty można wydrukować jeden po drugim z tymi samymi szpulami.
 
 ## Co się zmieniło i dlaczego (uwagi z wydruku klina 6)
 
@@ -105,6 +105,11 @@ Kapsel „run” drukuje się osobno, bo ma inny kolor korpusu: w jednym wydruku
 - Okrągłe Ø9,6 („−”, „+”) z żeberkiem blokady po stronie +X. „Run” to pigułka 14 × 9,5, która sama się nie obraca.
 - **Wierzch wszystkich trzech kapsli** to powierzchnia bryły odsunięta o 0,15 mm do środka, więc kapsle przedłużają krzywiznę góry. „Run” leży tak samo jak „+” i „−”, bez wgłębienia wokół. Wcześniej leżał w eliptycznym wgłębieniu 11 × 6 mm i 2 mm głębokości, z wypukłym wierzchem (kula R 25, 0,6 mm pod grzbietem). Porównanie trzech wersji (wypukły w wgłębieniu, na krzywiźnie, wklęsły w wgłębieniu) zrobiłem na renderach przed wyborem.
 - **Znaki** mają 0,6 mm głębokości mierzonej po normalnej: dno wnęki to powierzchnia kapsla odsunięta o kolejne 0,6 mm. Głębokość jest więc stała na całej powierzchni.
+- **Kształt znaków**:
+  - „+” i „−” mają ramiona 3,6 × 0,8 mm z w pełni zaokrąglonymi końcami; środek krzyża jest ostry. Wcześniej ramiona miały 5,0 × 1,2 mm i ostre narożniki.
+  - Grubość jest wielokrotnością 0,2 mm, bo przy druku na boku jedno ramię „+” powstaje z warstw 0,2 mm, a drugie z linii dyszy 0,4 mm. 0,8 mm to dwie linie, czyli najcieńszy znak, który drukuje się pewnie.
+  - „Play” ma obrys 3,75 × 4,0 mm (był 4,5 × 4,8) i narożniki zaokrąglone promieniem 0,5 mm. Trójkąt jest przy tym powiększony tak, żeby zaokrąglony miał ten sam obrys i położenie co ostry.
+  - Warianty grubości, długości i zaokrągleń porównałem na rysunkach w skali przed wyborem.
 - Znaki są osobnymi bryłami (`kapsle-plus-minus-znaki.stl`, `kapsel-run-znak.stl`), które dokładnie wypełniają wnęki. Wierzch kapsla zostaje 0,15 mm pod powierzchnią skorupy, jak w klinie 6.
 - Gniazdo na trzpień B3F jak w klinie 6. Żebra docisku są tylko na dwóch ściankach, które przy druku na boku stoją pionowo: ±Y we wszystkich trzech kapslach.
 
@@ -176,22 +181,22 @@ Ustawienia przyjęte w modelu: luz pasowań 0,15 mm, ścianki nośne ≥ 1,2 mm,
   - Wierzch kapsli zależy tylko od położenia w poprzek bryły, a ten kierunek leży w płaszczyźnie warstw. Wierzch jest więc pionową ścianką bez schodków, a krzywiznę rysuje sam obrys warstwy. Dotyczy to też „run”.
   - Cena za gładki „run”: wydruk ma 15,6 mm wysokości zamiast 11,8, więc wieża czyszcząca jest wyższa (78 warstw zamiast 59). Wcześniej pigułka leżała długim bokiem poziomo, a krzywizna jej wierzchu biegła wtedy w pionie wydruku, co dawało ryzyko prążków przy brzegach.
   - Kapsle nie mają modelowanych podpór: leżą krawędzią kołnierza wprost na stole. Wcześniej pod każdym była odrywana podpora (osobna bryła w pliku kapsla), ale przeszkadzała przy wysyłaniu projektu do druku.
-  - **Druk dwukolorowy, dwa osobne wydruki**: `kapsle-plus-minus.3mf` (biały + czarny) i `kapsel-run.3mf` (pomarańczowy + czarny). Szczegóły w następnej sekcji.
+  - **Druk dwukolorowy, dwa osobne wydruki**: `kapsle-plus-minus.3mf` (biały + czarny) i `kapsel-run.3mf` (biały + czarny). Szczegóły w następnej sekcji.
 - Nie ma tu żadnych drobnych zatrzasków ani sprężystych elementów, więc PLA wystarczy.
 
 ### Kapsle w dwóch kolorach na X2D
 
 Projekty 3MF zawierają już drukarkę **Bambu Lab X2D 0.4**, proces **0.20 mm Standard** i dwa filamenty **Bambu PLA Basic**. Każdy kapsel ze znakiem jest jednym obiektem z częściami. Korpus ma filament 1, a znak filament 2. Podpory slicera są wyłączone.
 
-1. W Bambu Studio: **Plik → Otwórz projekt** i wybrać `kapsle-plus-minus.3mf` (albo `kapsel-run.3mf`). Na liście obiektów każda część ma swój numer filamentu, a w podglądzie widać kolory: biały/czarny albo pomarańczowy/czarny.
-2. **Filamenty** po lewej: kliknąć ikonę synchronizacji z drukarką albo przy wysyłaniu przypisać filament 1 do szpuli białej (pomarańczowej), a filament 2 do czarnej w AMS.
+1. W Bambu Studio: **Plik → Otwórz projekt** i wybrać `kapsle-plus-minus.3mf` (albo `kapsel-run.3mf`). Na liście obiektów każda część ma swój numer filamentu, a w podglądzie widać kolory: biały korpus i czarny znak.
+2. **Filamenty** po lewej: kliknąć ikonę synchronizacji z drukarką albo przy wysyłaniu przypisać filament 1 do szpuli białej, a filament 2 do czarnej w AMS.
 3. **Przydział do dysz**: projekt ma tryb automatyczny (najmniej czyszczenia). Wtedy każdy kolor dostaje własną dyszę: korpus lewą (direct drive), znak prawą (bowden), więc między kolorami nie ma przepłukiwania, jest tylko przełączenie dyszy i wieża czyszcząca. Nie używać trybu „jakość” (prawa dysza tylko do podpór).
 4. **Pokroić** i wysłać. Próbne cięcie z wiersza poleceń (`make_3mf.py --check`) daje:
 
 | projekt | czas | filament 1 / 2 | warstw | przełączeń dysz |
 |---|---|---|---|---|
-| `kapsle-plus-minus.3mf` | ok. 20 min | 2,3 g / 0,8 g | 59 | 26 |
-| `kapsel-run.3mf` | ok. 18,5 min | 2,2 g / 0,7 g | 78 | 22 |
+| `kapsle-plus-minus.3mf` | ok. 17,5 min | 2,1 g / 0,5 g | 59 | 18 |
+| `kapsel-run.3mf` | ok. 18 min | 2,2 g / 0,6 g | 78 | 20 |
 
 Masy są z G-code i obejmują wieżę czyszczącą. Przełączenia dysz występują tylko na warstwach ze znakiem, po dwa na warstwę.
 
