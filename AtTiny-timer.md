@@ -52,7 +52,7 @@ Szczegóły, których diagram nie pokazuje:
 - **"run" krótko (poniżej 2 s):** akcja następuje po puszczeniu przycisku. W gotowości uruchamia odliczanie, w odliczaniu zatrzymuje je i przywraca 2:00 (to stop, nie pauza).
 - **"+" i "−":** zmiana o 1 minutę na kliknięcie; przytrzymanie dłużej niż 0,5 s szybko przeskakuje przez kolejne wartości (co 80 ms). Zakres 1–60 min, bez zawijania (na granicy przycisk nic nie robi). Nieaktywne w odliczaniu i podczas sygnału.
 - **Start odliczania:** ekran pokazuje pozostały czas zaokrąglony w dół do pełnych sekund: 1:59 od razu po puszczeniu "run", po 1 s 1:58 itd.; 0:00 widać przez ostatnią sekundę, a sygnał włącza się dokładnie po upływie ustawionego czasu.
-- **Sygnał:** po upływie ustawionego czasu 3 piknięcia po 200 ms z przerwami 200 ms (stałe `BEEPS` i `BEEP_MS`), na ekranie ikona dzwonka, potem 2:00.
+- **Sygnał:** po upływie ustawionego czasu melodia C5 G4 C4 G4 (ósemki) i C5 (półnuta) w tempie 200, razem 1,2 s (stałe `melody` i `TEMPO`), na ekranie ikona dzwonka, potem 2:00.
 - **Pasek postępu (nice to have):** ramka o szerokości 1 px na krawędzi ekranu, 316 pikseli (2·(128+32)−4). Liczba zapalonych pikseli = zaokrąglenie w górę z 316 · pozostały czas / czas całkowity. Znika w jednym kierunku od ustalonego punktu; agent opisuje wybrany punkt i kierunek.
 - **Ikona dzwonka (nice to have):** co najmniej 16×16 px, widoczna tylko w czasie sygnału.
 - **Uśpienie:** przytrzymanie "run" przez co najmniej 2 s w gotowości lub w odliczaniu. Firmware wyłącza OLED (komendy 0xAE, potem 0x8D z 0x10), ustawia pin głośnika na niski, wyłącza ADC i przechodzi w tryb Power-down. Wybudzenie: przerwanie pin change na przycisku "run". Naciśnięcie, które wybudziło układ, nie startuje odliczania (firmware czeka na puszczenie przycisku).
@@ -205,7 +205,7 @@ Projekt jest gotowy, gdy użytkownik przejdzie wszystkie poniższe testy na zmon
 | 2 | Krótkie "run" w gotowości | Odliczanie rusza; od razu widoczne 1:59, potem co sekundę 1:58, 1:57, ... |
 | 3 | "+" i "−" w trakcie odliczania | Brak jakiejkolwiek reakcji. |
 | 4 | Krótkie "run" w trakcie odliczania | Odliczanie staje, ekran pokazuje 2:00 i nie rusza sam. |
-| 5 | Pełny cykl 2:00 | Po ok. 120 s 3 krótkie piknięcia (razem ok. 1 s), potem ekran 2:00. |
+| 5 | Pełny cykl 2:00 | Po ok. 120 s melodia z 5 nut (1,2 s), potem ekran 2:00. |
 | 6 | "+" i "−" w gotowości | Każde kliknięcie zmienia o 1 minutę, przytrzymanie szybko przeskakuje przez kolejne wartości; zakres 1:00–60:00; "+" na 60:00 i "−" na 1:00 bez zmiany. |
 | 7 | Odliczanie 10 minut ze stoperem | Różnica poniżej 6 s (1%). |
 | 8 | Przytrzymanie "run" 2 s | OLED gaśnie, minutnik śpi. Pobór w uśpieniu zmierzony multimetrem i zapisany w raporcie (cel poniżej 100 µA; jeśli więcej, agent wskazuje, który element jest przyczyną). |
@@ -225,7 +225,7 @@ Poniższe założenia agent przyjmuje domyślnie i opisuje w instrukcji; użytko
 | Moduł OLED | Adres 0x3C, 128×32, typowa inicjalizacja. | Etap 4 testuje obraz; agent koryguje adres, konfigurację COM i odbicie segmentów. |
 | Moc głośnika | Mała (ok. 0,25 W). | Agent zostaje przy rezystorze 33 Ω i skraca sygnał lub zwiększa rezystor, jeśli element się grzeje. |
 | Tranzystor BC547A | Użytkownik używa BC547A (prąd ciągły 100 mA, szczytowy 200 mA). | Jeśli dźwięk jest za cichy, agent obniża rezystor szeregowy najwyżej do 27 Ω; dalej pomaga już tylko trafienie w częstotliwość rezonansową (test tonów). |
-| Czas sygnału | 3 piknięcia po 200 ms (decyzja użytkownika). | Stałe w kodzie: `BEEPS` i `BEEP_MS`. |
+| Sygnał końca | Melodia z 5 nut z pliku MIDI użytkownika, tempo 200. | `TEMPO` zmienia tempo; gdy za cicho, `MELODY_HIGH=1` gra ją dwie oktawy wyżej. |
 | Minimalny czas | 1:00 (użytkownik podał tylko maksimum 60 minut). | Użytkownik zmienia dolny zakres. |
 | Start odliczania | Ekran od razu pokazuje 1:59 (decyzja użytkownika). | Zmiana w `main.c`. |
 | Auto-uśpienie po 60 s | Opcjonalne, na końcu, o ile zmieści się we flash. | Użytkownik potwierdza lub rezygnuje. |

@@ -20,10 +20,12 @@
 /* Registers modified by the ISR are not "volatile" to the compiler: this
  * empty asm tells it that the register may have changed behind its back. */
 #define REFRESH(v) __asm__ volatile("" : "+r"(v))
+#define BASE_POINTER(p) __asm__("" : "+y"(p))
 #define CPU_SLEEP() __asm__ volatile("sei\n\tsleep" ::: "memory")
 #else /* host simulation (tools/sim) */
 #define HOTVAR(name, reg) static uint8_t name
 #define REFRESH(v) ((void)0)
+#define BASE_POINTER(p) ((void)0)
 extern "C" void sim_sleep(void);
 #define CPU_SLEEP() sim_sleep()
 #endif

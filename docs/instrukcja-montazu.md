@@ -330,7 +330,7 @@ Zapisane wartości przekaż dalej: progi w firmware (<64 → „+”, 64–191 �
 
 ## Etap 7: funkcje opcjonalne (ramka postępu, ikona dzwonka)
 
-Na ATtiny13A **nie mieszczą się** (patrz raport rozmiaru): ramka kosztuje ok. 302 B (razem 1310 B), ikona ok. 98 B (razem 1106 B), a pełny firmware z priorytetów 1–2 zajmuje 1008 z 1024 B (auto-uśpienie po 60 s: 1026 B). Wariant „Plan B” z ATtiny25/45/85 (to samo rozmieszczenie pinów, to samo okablowanie) opisano w [plan-b.md](plan-b.md).
+Na ATtiny13A **nie mieszczą się** (patrz raport rozmiaru): ramka kosztuje ok. 306 B (razem 1318 B), ikona ok. 98 B (razem 1110 B), a pełny firmware z priorytetów 1–2 zajmuje 1012 z 1024 B (auto-uśpienie po 60 s: 1038 B). Wariant „Plan B” z ATtiny25/45/85 (to samo rozmieszczenie pinów, to samo okablowanie) opisano w [plan-b.md](plan-b.md).
 
 ## Etap 8: kalibracja czasu
 

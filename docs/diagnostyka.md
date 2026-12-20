@@ -15,7 +15,7 @@ Tabela: objaw → prawdopodobna przyczyna → co zmierzyć lub zmienić. Adresy 
 | Pomiar baza–masa pokazuje ok. 0 Ω przy włożonym tranzystorze | złącze baza–emiter przewodzi przy czerwonej sondzie na bazie (to nie zwarcie) | Zmierz z czerwoną sondą na T−, albo przy wyjętym Q1: ma być ok. 47 kΩ. Tranzystor sprawdź w trybie diody (instrukcja, etap 3). |
 | **Brak dźwięku** | tranzystor odwrotnie (C-B-E), R2 nie włożony, głośnik nie w c26/c27, nie wgrany `test_tone` | Piszczenie d13↔d20 ≈ 470 Ω, d20↔T− ≈ 47 kΩ, e22↔e27 ≈ 33 Ω. Napięcie DC na kolektorze w trakcie tonu: wartość pośrednia. |
 | Dźwięk bardzo cichy | częstotliwość poza rezonansem głośnika; mały głośnik | Wybierz najgłośniejszy ton z testu; można zmniejszyć R4 nie niżej niż 27 Ω (prąd szczytowy ok. 126 mA przy 4,5 V). |
-| Tranzystor / rezystor gorący | zbyt długi sygnał, zły R4, zwarcie | Skróć `BEEP_MS`, sprawdź R4 = 33 Ω. |
+| Tranzystor / rezystor gorący | zbyt długi sygnał, zły R4, zwarcie | Zwiększ `TEMPO` (krótsza melodia), sprawdź R4 = 33 Ω. |
 | **Przyciski reagują losowo** | para styków przycisku w poprzek rowka, brak R5, kontakt w płytce | Piszczenie wg Etapu 5; zmierz napięcie na pinie 3 (kolumna 13, np. h13): ok. 4,5 V bez nacisku, ok. połowy przy „−”, 0 przy „+”. `test_buttons` pokaże odczyt ADC. |
 | „+” działa jak „−” lub odwrotnie | R6 w złej kolumnie / zamienione przewody | Zmierz R6 (b3↔b6) i przewód g3↔g13. |
 | **Reset przy dźwięku** (ekran gaśnie, restart) | spadek napięcia przy prądzie głośnika, słabe baterie, brak 100 µF | Sprawdź C3 (T+24/T−24, polaryzacja), świeże baterie. Zmierz napięcie baterii podczas tonu (nie niżej niż 3,3 V). Zwiększ R4. |

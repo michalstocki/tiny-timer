@@ -277,11 +277,25 @@ static void timer_reconfig(bool restart)
 static bool tone_on = false;
 static double tone_start = 0;
 
+// the signal split into notes (constant pitch); re-written registers shorter
+// than 1 ms are setup, not a note
+struct Note { double t_ms, hz, ms; };
+static std::vector<Note> notes;
+static double note_hz = 0, note_start = 0;
+
 static void tone_check(void)
 {
-    bool want = (TCCR0A.v & (1 << COM0B0)) && (TCCR0B.v & 7) && (DDRB.v & (1 << PB1));
+    static const int div[8] = {0, 1, 8, 64, 256, 1024, 0, 0};
+    int d = div[TCCR0B.v & 7];
+    bool want = (TCCR0A.v & (1 << COM0B0)) && d && (DDRB.v & (1 << PB1));
+    double f = want ? (double)F_CPU / (2.0 * d * (OCR0A.v + 1)) : 0;
+    if (f != note_hz) {
+        if (note_hz && now_us - note_start > 1000)
+            notes.push_back({note_start / 1000, note_hz, (now_us - note_start) / 1000});
+        note_hz = f;
+        note_start = now_us;
+    }
     if (want && !tone_on) {
-        double f = (double)F_CPU / (2.0 * (((TCCR0B.v & 7) == 3) ? 64 : 0) * (OCR0A.v + 1));
         logev("tone", "ON %.0f Hz", f);
         tone_on = true;
         tone_start = now_us;
@@ -365,7 +379,7 @@ extern "C" void sim_sleep(void)
 static void wr_ddrb(uint8_t, uint8_t) { bus_update(); tone_check(); advance(0.8); }
 static void wr_tccr0a(uint8_t, uint8_t) { timer_reconfig(false); tone_check(); }
 static void wr_tccr0b(uint8_t o, uint8_t n) { timer_reconfig(o != n); tone_check(); }
-static void wr_ocr0a(uint8_t, uint8_t) { timer_reconfig(false); }
+static void wr_ocr0a(uint8_t, uint8_t) { timer_reconfig(false); tone_check(); }
 static void wr_tcnt0(uint8_t, uint8_t) { timer_reconfig(true); }
 static void wr_timsk0(uint8_t, uint8_t) {}
 
@@ -428,6 +442,8 @@ static void reset_sim(void)
     tick_period_us = 0;
     tick_pending = false;
     tone_on = false;
+    note_hz = 0;
+    notes.clear();
     sleeping_pd = 0;
     evlog.clear();
     script.clear();
@@ -572,22 +588,19 @@ static void scen_countdown(void)
     }
     check(seq_ok && n_frames == 120, "frames 1:59 .. 0:00 in order, none skipped (%d frames)", n_frames);
     check(fabs((t_zero - t_start) - 119000) < 100, "0:00 comes %.1f s after 1:59 (expected 119.0 s)", (t_zero - t_start) / 1000);
-    std::vector<double> on, off;
-    for (auto &e : evlog) {
-        if (e.kind != "tone") continue;
-        (e.text.compare(0, 2, "ON") == 0 ? on : off).push_back(e.t / 1000);
+    // C5 G4 C4 G4 C5 at tempo 200: eighth = 150 ms, half note = 600 ms
+    static const struct { const char *name; double hz, ms; } want_notes[5] = {
+        {"C5", 523.25, 150}, {"G4", 392.00, 150}, {"C4", 261.63, 150}, {"G4", 392.00, 150}, {"C5", 523.25, 600}};
+    check(notes.size() == 5, "the signal has 5 notes (%zu)", notes.size());
+    for (size_t k = 0; k < notes.size() && k < 5; k++) {
+        double cents = 1200 * log2(notes[k].hz / want_notes[k].hz);
+        check(fabs(cents) < 10 && fabs(notes[k].ms - want_notes[k].ms) < 3, "note %zu: %s %.1f Hz (%+.1f cents), %.0f ms",
+              k + 1, want_notes[k].name, notes[k].hz, cents, notes[k].ms);
+        if (k) check(fabs(notes[k].t_ms - notes[k - 1].t_ms - notes[k - 1].ms) < 1, "  no gap before it");
     }
-    check(on.size() == 3 && off.size() == 3, "the signal is exactly 3 beeps (%zu on, %zu off)", on.size(), off.size());
-    if (on.size() == 3 && off.size() == 3) {
-        bool len_ok = true;
-        for (int i = 0; i < 3; i++) {
-            if (fabs(off[i] - on[i] - 200) > 5) len_ok = false;
-            if (i && fabs(on[i] - off[i - 1] - 200) > 5) len_ok = false;
-        }
-        check(len_ok, "each beep and each pause lasts 200 ms (first beep %.0f ms, first pause %.0f ms)",
-              off[0] - on[0], on[1] - off[0]);
-        check(fabs(on[0] - t_start - 120000) < 60, "signal starts %.2f s after the start (expected 120 s)", (on[0] - t_start) / 1000);
-    }
+    if (!notes.empty())
+        check(fabs(notes[0].t_ms - t_start - 120000) < 60, "signal starts %.2f s after the start (expected 120 s)",
+              (notes[0].t_ms - t_start) / 1000);
     check(text_at(t_zero + 2500) == "2:00", "2:00 again after the signal (got %s)", text_at(t_zero + 2500).c_str());
     check(text_at(t_zero + 8000) == "2:00", "and it stays 2:00 (got %s)", text_at(t_zero + 8000).c_str());
     bool changed_by_pm = false;

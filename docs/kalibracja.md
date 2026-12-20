@@ -30,7 +30,7 @@ Wartości liczbowe poniżej (krok OSCCAL, wpływ napięcia) **zmierzysz sam** �
    make clean
    make flash PROG=timer OSCCAL_VAL=<wartość dziesiętna lub 0x..> PORT=...
    ```
-   Uwaga: stała powiększa kod o ok. 4 B (1008 → 1012 B z 1024).
+   Uwaga: stała powiększa kod o ok. 4 B (1012 → 1016 B z 1024).
 9. **Test końcowy:** timer 10:00 ze stoperem. Wynik zapisz w [testy-odbiorcze.md](testy-odbiorcze.md) (test 7). Wymagane: różnica poniżej 6 s.
 
 ## Uwagi

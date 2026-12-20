@@ -99,7 +99,7 @@ make flash PROG=calib PORT=...                           # Etap 8
 
 `make flash` wykonuje `avrdude -c stk500v1 -b 19200 -p t13 -P PORT -U flash:w:build/<PROG>.hex:i` (zapis + automatyczna weryfikacja). Komunikat `verified` oznacza zgodność.
 
-Parametry przekazywane przy budowie: `make flash PROG=timer TONE_HZ=2500 OSCCAL_VAL=0x5A BEEP_MS=150 PORT=...` (`BEEP_MS` to długość jednego piknięcia i przerwy; po zmianie parametrów zrób `make clean`).
+Parametry przekazywane przy budowie: `make flash PROG=timer TEMPO=180 MELODY_HIGH=1 OSCCAL_VAL=0x5A PORT=...` (`TEMPO` to tempo melodii końcowej, domyślnie 200; `MELODY_HIGH=1` gra ją dwie oktawy wyżej, co na małym głośniku bywa głośniejsze; `TONE_HZ` dotyczy już tylko programu `calib`; po zmianie parametrów zrób `make clean`).
 
 ## 6. Po programowaniu
 
