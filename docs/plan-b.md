@@ -2,15 +2,15 @@
 
 ## Dlaczego
 
-Na ATtiny13A (1024 B flash) mieszczą się priorytety 1–2 (**1016 B** zmierzone przez `avr-size`). Funkcje opcjonalne **nie** mieszczą się (pomiar, ten sam kod, `avr-gcc` 7.3.0 `-Os`):
+Na ATtiny13A (1024 B flash) mieszczą się priorytety 1–2 (**1008 B** zmierzone przez `avr-size`). Funkcje opcjonalne **nie** mieszczą się (pomiar, ten sam kod, `avr-gcc` 9.5.0 `-Os`):
 
 | Wariant (ATtiny13A) | Flash [B] | Mieści się w 1024 B? |
 | --- | --- | --- |
-| priorytety 1–2 (domyślny) | 1016 | tak |
-| + ikona dzwonka | 1118 | nie |
-| + ramka (pasek postępu) | 1318 | nie |
-| + ramka i dzwonek | > 1024 (nie linkuje się) | nie |
-| + auto-uśpienie po 60 s | 1034 | nie |
+| priorytety 1–2 (domyślny) | 1008 | tak |
+| + ikona dzwonka | 1106 | nie |
+| + ramka (pasek postępu) | 1310 | nie |
+| + ramka i dzwonek | 1412 | nie |
+| + auto-uśpienie po 60 s | 1026 | nie |
 
 Brief każe w takiej sytuacji nie wycinać funkcji po cichu, tylko zgłosić to i zaproponować ATtiny25/45/85. Domyślny firmware na ATtiny13A jest kompletny dla priorytetów 1–2.
 
@@ -20,9 +20,9 @@ Ten sam kod (`firmware/src`) buduje się dla ATtiny25/45/85 z włączoną ramką
 
 | Układ | Flash [B] | RAM statyczny [B] |
 | --- | --- | --- |
-| ATtiny25 | 1420 z 2048 | 15 |
-| ATtiny45 | 1424 z 4096 | 15 |
-| ATtiny85 | 1424 z 8192 | 15 |
+| ATtiny25 | 1422 z 2048 | 14 |
+| ATtiny45 | 1426 z 4096 | 14 |
+| ATtiny85 | 1426 z 8192 | 14 |
 
 Gniazdo Twojego programatora (DIP-8, D10–D13, 5V, GND) działa dla ATtiny25/45/85 bez zmian okablowania. Wyprowadzenia i okablowanie są **identyczne** jak dla ATtiny13A (DIP-8, te same funkcje pinów), więc płytka z instrukcji montażu się nie zmienia. Zmieniają się tylko:
 

@@ -6,17 +6,17 @@ Wszystkie testy wykonuje **użytkownik** na zmontowanym urządzeniu zasilanym z 
 | # | Test | Oczekiwany wynik | Symulacja (host) | Wynik | Uwagi |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Włożenie baterii lub wybudzenie | Ekran pokazuje 2:00 w ciągu 1 s | OK: pierwsza ramka po ok. 111 ms | | |
-| 2 | Krótkie „run” w gotowości | Odliczanie rusza; co sekundę 1:59, 1:58, … | OK: 120 ramek 1:59…0:00 bez pominięć | | |
+| 2 | Krótkie „run” w gotowości | Odliczanie rusza; od razu 1:59, potem co sekundę 1:58, 1:57, … | OK: 1:59 po ok. 35 ms od puszczenia, 120 ramek 1:59…0:00 bez pominięć | | |
 | 3 | „+” i „−” w trakcie odliczania | Brak jakiejkolwiek reakcji | OK | | |
 | 4 | Krótkie „run” w trakcie odliczania | Odliczanie staje, ekran 2:00 i nie rusza sam | OK | | |
-| 5 | Pełny cykl 2:00 | Po ok. 120 s jeden sygnał (ok. 1 s), potem ekran 2:00 | OK (sygnał 1000 ms, jeden) | | |
-| 6 | „+” i „−” w gotowości | Zmiana o 1 min; zakres 1:00–60:00; „+” na 60:00 i „−” na 1:00 bez zmiany | OK (61×„+” i 62×„−”) | | |
+| 5 | Pełny cykl 2:00 | Po ok. 120 s 3 krótkie piknięcia (razem ok. 1 s), potem ekran 2:00 | OK (3 × 200 ms, przerwy 200 ms) | | |
+| 6 | „+” i „−” w gotowości | Zmiana o 1 min na kliknięcie; przytrzymanie ponad 0,5 s szybko przeskakuje przez kolejne wartości; zakres 1:00–60:00; „+” na 60:00 i „−” na 1:00 bez zmiany | OK (61×„+” i 62×„−”; przytrzymanie w obie strony) | | |
 | 7 | Odliczanie 10 minut ze stoperem | Różnica poniżej 6 s (1%) | tylko dla idealnego zegara: 600,000 s | | po kalibracji ([kalibracja.md](kalibracja.md)) |
 | 8 | Przytrzymanie „run” 2 s | OLED gaśnie, minutnik śpi; pobór w uśpieniu (cel < 100 µA) | OK: komendy 0xAE, 0x8D 0x10, ADC i Timer0 wyłączone, tylko PCINT3 | | zmierzony pobór: ______ µA |
 | 9 | Wybudzenie przyciskiem „run” | Ekran 2:00; to naciśnięcie nie uruchamia odliczania | OK (także przy drganiu styków) | | |
 | 10 | Ramka (opcjonalnie) | Pełna na starcie, znika równomiernie, na 0:00 pusta | **ATtiny13A: niedostępne** (brak miejsca); plan B: OK w symulacji | | |
 | 11 | Ikona dzwonka (opcjonalnie) | Widoczna tylko w czasie sygnału | **ATtiny13A: niedostępne**; plan B: OK w symulacji | | |
-| 12 | Raport `avr-size` | Flash ≤ 1024 B, statyczny RAM ≤ 52 B | OK: **1016 B** flash, **6 B** RAM (zmierzone) | | |
+| 12 | Raport `avr-size` | Flash ≤ 1024 B, statyczny RAM ≤ 52 B | OK: **1008 B** flash, **5 B** RAM (zmierzone) | | |
 | 13 | Instrukcja montażu | Weryfikacja sieci z listy kroków zgodna ze schematem | OK: wynik w [instrukcja-montazu.md](instrukcja-montazu.md) | | |
 
 ## Jak zmierzyć pobór w uśpieniu (test 8)

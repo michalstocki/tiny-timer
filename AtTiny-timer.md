@@ -50,9 +50,9 @@ Szczegóły, których diagram nie pokazuje:
 
 - **Format wyświetlania:** M:SS (np. 2:00), od 10 minut MM:SS (np. 60:00).
 - **"run" krótko (poniżej 2 s):** akcja następuje po puszczeniu przycisku. W gotowości uruchamia odliczanie, w odliczaniu zatrzymuje je i przywraca 2:00 (to stop, nie pauza).
-- **"+" i "−":** zmiana o 1 minutę na kliknięcie, zakres 1–60 min, bez zawijania (na granicy przycisk nic nie robi). Nieaktywne w odliczaniu i podczas sygnału. Auto-powtarzanie przy przytrzymaniu to dodatek o niskim priorytecie.
-- **Start odliczania:** ekran pokazuje ustawiony czas (2:00), po 1 s 1:59 itd.; 0:00 pojawia się dokładnie po upływie ustawionego czasu.
-- **Sygnał:** po osiągnięciu 0:00 jeden sygnał dźwiękowy (domyślnie ok. 1 s, stała łatwa do zmiany), na ekranie ikona dzwonka, potem 2:00.
+- **"+" i "−":** zmiana o 1 minutę na kliknięcie; przytrzymanie dłużej niż 0,5 s szybko przeskakuje przez kolejne wartości (co 80 ms). Zakres 1–60 min, bez zawijania (na granicy przycisk nic nie robi). Nieaktywne w odliczaniu i podczas sygnału.
+- **Start odliczania:** ekran pokazuje pozostały czas zaokrąglony w dół do pełnych sekund: 1:59 od razu po puszczeniu "run", po 1 s 1:58 itd.; 0:00 widać przez ostatnią sekundę, a sygnał włącza się dokładnie po upływie ustawionego czasu.
+- **Sygnał:** po upływie ustawionego czasu 3 piknięcia po 200 ms z przerwami 200 ms (stałe `BEEPS` i `BEEP_MS`), na ekranie ikona dzwonka, potem 2:00.
 - **Pasek postępu (nice to have):** ramka o szerokości 1 px na krawędzi ekranu, 316 pikseli (2·(128+32)−4). Liczba zapalonych pikseli = zaokrąglenie w górę z 316 · pozostały czas / czas całkowity. Znika w jednym kierunku od ustalonego punktu; agent opisuje wybrany punkt i kierunek.
 - **Ikona dzwonka (nice to have):** co najmniej 16×16 px, widoczna tylko w czasie sygnału.
 - **Uśpienie:** przytrzymanie "run" przez co najmniej 2 s w gotowości lub w odliczaniu. Firmware wyłącza OLED (komendy 0xAE, potem 0x8D z 0x10), ustawia pin głośnika na niski, wyłącza ADC i przechodzi w tryb Power-down. Wybudzenie: przerwanie pin change na przycisku "run". Naciśnięcie, które wybudziło układ, nie startuje odliczania (firmware czeka na puszczenie przycisku).
@@ -202,11 +202,11 @@ Projekt jest gotowy, gdy użytkownik przejdzie wszystkie poniższe testy na zmon
 | # | Test | Oczekiwany wynik |
 | --- | --- | --- |
 | 1 | Włożenie baterii lub wybudzenie | Ekran pokazuje 2:00 w ciągu 1 s. |
-| 2 | Krótkie "run" w gotowości | Odliczanie rusza; co sekundę widoczne 1:59, 1:58, ... |
+| 2 | Krótkie "run" w gotowości | Odliczanie rusza; od razu widoczne 1:59, potem co sekundę 1:58, 1:57, ... |
 | 3 | "+" i "−" w trakcie odliczania | Brak jakiejkolwiek reakcji. |
 | 4 | Krótkie "run" w trakcie odliczania | Odliczanie staje, ekran pokazuje 2:00 i nie rusza sam. |
-| 5 | Pełny cykl 2:00 | Po ok. 120 s jeden sygnał (ok. 1 s), potem ekran 2:00. |
-| 6 | "+" i "−" w gotowości | Każde kliknięcie zmienia o 1 minutę; zakres 1:00–60:00; "+" na 60:00 i "−" na 1:00 bez zmiany. |
+| 5 | Pełny cykl 2:00 | Po ok. 120 s 3 krótkie piknięcia (razem ok. 1 s), potem ekran 2:00. |
+| 6 | "+" i "−" w gotowości | Każde kliknięcie zmienia o 1 minutę, przytrzymanie szybko przeskakuje przez kolejne wartości; zakres 1:00–60:00; "+" na 60:00 i "−" na 1:00 bez zmiany. |
 | 7 | Odliczanie 10 minut ze stoperem | Różnica poniżej 6 s (1%). |
 | 8 | Przytrzymanie "run" 2 s | OLED gaśnie, minutnik śpi. Pobór w uśpieniu zmierzony multimetrem i zapisany w raporcie (cel poniżej 100 µA; jeśli więcej, agent wskazuje, który element jest przyczyną). |
 | 9 | Wybudzenie przyciskiem "run" | Ekran 2:00; to naciśnięcie nie uruchamia odliczania. |
@@ -225,9 +225,9 @@ Poniższe założenia agent przyjmuje domyślnie i opisuje w instrukcji; użytko
 | Moduł OLED | Adres 0x3C, 128×32, typowa inicjalizacja. | Etap 4 testuje obraz; agent koryguje adres, konfigurację COM i odbicie segmentów. |
 | Moc głośnika | Mała (ok. 0,25 W). | Agent zostaje przy rezystorze 33 Ω i skraca sygnał lub zwiększa rezystor, jeśli element się grzeje. |
 | Tranzystor BC547A | Użytkownik używa BC547A (prąd ciągły 100 mA, szczytowy 200 mA). | Jeśli dźwięk jest za cichy, agent obniża rezystor szeregowy najwyżej do 27 Ω; dalej pomaga już tylko trafienie w częstotliwość rezonansową (test tonów). |
-| Czas sygnału | Jeden sygnał ok. 1 s ("krótki"). | Stała w kodzie; użytkownik podaje inną długość lub wzorzec (np. trzy krótkie). |
+| Czas sygnału | 3 piknięcia po 200 ms (decyzja użytkownika). | Stałe w kodzie: `BEEPS` i `BEEP_MS`. |
 | Minimalny czas | 1:00 (użytkownik podał tylko maksimum 60 minut). | Użytkownik zmienia dolny zakres. |
-| Start odliczania | Ekran pokazuje 2:00, po 1 s 1:59. | Zmiana jednej stałej. |
+| Start odliczania | Ekran od razu pokazuje 1:59 (decyzja użytkownika). | Zmiana w `main.c`. |
 | Auto-uśpienie po 60 s | Opcjonalne, na końcu, o ile zmieści się we flash. | Użytkownik potwierdza lub rezygnuje. |
 | Obudowa ATtiny13A i rozmiar płytki | DIP-8, płytka 400 otworów. | Agent prosi o potwierdzenie przed rysunkami. |
 | System użytkownika | Nieznany, więc instrukcja podaje porty dla Windows, Linuksa i macOS. | Po odpowiedzi agent zostawia jedną wersję. |

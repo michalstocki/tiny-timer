@@ -6,7 +6,7 @@
  * error. It also decodes the three buttons:
  *   "run"  PB3 to GND (internal pull-up)
  *   "+"/"-" PB4 = ADC2, resistor ladder, free running 8 bit ADC
- * Hot variables live in registers (build with -ffixed-r2..r9): cheaper
+ * Hot variables live in registers (build with -ffixed-r2..r11): cheaper
  * access, and the ISR does not need to save anything. */
 #ifndef TIMEBASE_H
 #define TIMEBASE_H
@@ -31,6 +31,9 @@ extern "C" void sim_sleep(void);
 #define DEBOUNCE_TICKS 3   /* x 8 ms = 24 ms                              */
 #define LONG_TICKS 250     /* x 8 ms = 2 s: long press of "run"           */
 #define TICKS_PER_SEC 125
+/* With AUTO_REPEAT (set by main.c) a held "+" / "-" repeats its event. */
+#define REPEAT_DELAY 63    /* x 8 ms = 0.5 s: hold time before repeating  */
+#define REPEAT_TICKS 10    /* x 8 ms = 80 ms: one step (a frame is ~35 ms) */
 
 #if defined(__AVR_ATtiny13A__) || defined(__AVR_ATtiny13__)
 #define TICK_VECT TIM0_COMPA_vect
@@ -94,6 +97,12 @@ ISR(TICK_VECT)
             ev = B_LONG;
             held = 0;
         }
+#if AUTO_REPEAT
+        else if (cnt == REPEAT_DELAY && raw >= B_PLUS) {
+            ev = raw;
+            cnt = REPEAT_DELAY - REPEAT_TICKS;
+        }
+#endif
     }
 }
 
@@ -154,10 +163,10 @@ static void wait_event(void)
 /* Wait until "run" has been released for 30 ms in a row (contact bounce). */
 static void __attribute__((noinline, unused)) wait_release(void)
 {
-    uint8_t n = 0;
-    while (n < 30) {
+    for (uint8_t n = 30; n; n--) {
         delay_ms(1);
-        n = (PINB & (1 << PB3)) ? n + 1 : 0;
+        if (!(PINB & (1 << PB3)))
+            n = 30 + 1; /* pressed: start again */
     }
 }
 

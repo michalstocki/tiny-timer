@@ -11,7 +11,7 @@ MCU    ?= attiny13a
 MCU_B  ?= attiny85
 F_CPU  ?= 9600000UL
 CFLAGS  = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -Os -std=gnu99 -Wall -Wextra \
-          $(foreach n,2 3 4 5 6 7 8 9 10,-ffixed-r$(n)) \
+          $(foreach n,2 3 4 5 6 7 8 9 10 11,-ffixed-r$(n)) \
           -fno-split-wide-types -fno-tree-ter -fno-move-loop-invariants \
           -ffunction-sections -fdata-sections -fno-jump-tables -flto $(EXTRA)
 LDFLAGS = -mmcu=$(MCU) -Wl,--gc-sections -flto -Os

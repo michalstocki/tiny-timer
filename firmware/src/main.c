@@ -4,7 +4,10 @@
  *
  * States: ready (M:SS, "+"/"-" change it) -> counting down -> signal -> ready
  * at 2:00; a long press of "run" puts the device to deep sleep.
+ * The display shows the remaining time rounded down to whole seconds: the
+ * first frame after the start is 1:59, and 0:00 stays for the last second.
  * While the signal plays Timer0 is switched to tone generation on OC0B. */
+#define AUTO_REPEAT 1 /* holding "+" / "-" keeps changing the time */
 #include "oled.h"
 #include "timebase.h"
 
@@ -13,8 +16,9 @@
 #define TONE_HZ 2000 /* 500..4000; pick the loudest with the tone test    */
 #endif
 #ifndef BEEP_MS
-#define BEEP_MS 1000 /* length of the end-of-countdown signal             */
+#define BEEP_MS 200  /* length of one beep and of the pause between beeps */
 #endif
+#define BEEPS 3      /* beeps in the end-of-countdown signal              */
 #define DEFAULT_MIN 2
 #define MIN_MIN 1    /* lowest settable time, minutes (1:00); max is 60:00 */
 /* OSCCAL_VAL: oscillator calibration found with the calib program. */
@@ -55,9 +59,13 @@ static void beep(void)
     OCR0A = TONE_TOP(TONE_HZ);
     TCNT0 = 0;
     TCCR0B = CS_TONE;
-    TCCR0A = (1 << COM0B0) | (1 << WGM01); /* toggle OC0B on compare (OCR0B=0) */
-    delay_ms(BEEP_MS);
-    timer_tick(); /* also disconnects OC0B: the pin falls back to PORTB1 = 0 */
+    /* COM0B0 = toggle OC0B on compare (OCR0B=0): tone on, off, on, ... While
+     * it is 0 the pin falls back to PORTB1 = 0. */
+    for (uint8_t n = 2 * BEEPS - 1; n; n--) {
+        TCCR0A ^= 1 << COM0B0;
+        delay_ms(BEEP_MS);
+    }
+    timer_tick(); /* also disconnects OC0B */
 }
 
 /* Display off, everything off, power-down until "run" is pressed. */
@@ -116,6 +124,7 @@ int main(void)
                     tick = 0;
                     seen = secs;
                     sei();
+                    goto next_second;   /* show 1:59 at once               */
                 }
             } else if (e) {             /* "+" or "-", only when not running */
                 if (!running) {
@@ -133,22 +142,23 @@ int main(void)
                 }
             } else {                    /* one more second elapsed         */
                 seen++;
-                dec(4);
-#if FEATURE_BAR
-                r -= BAR_PIXELS;
-                while (r < 0) {
-                    r += total;
-                    q--;
-                }
-                bar_lit = q + 1;
-#endif
                 if (txt[0] | txt[1] | txt[3] | txt[4]) {
+next_second:
+                    dec(4);
+#if FEATURE_BAR
+                    r -= BAR_PIXELS;
+                    while (r < 0) {
+                        r += total;
+                        q--;
+                    }
+                    bar_lit = q + 1;
+#endif
                     oled_draw();
-                } else {                /* 0:00 reached: signal            */
+                } else {                /* 0:00 is over: signal            */
 #if FEATURE_BELL
                     bell = 1;
-#endif
                     oled_draw();
+#endif
                     beep();
 #if FEATURE_BELL
                     bell = 0;

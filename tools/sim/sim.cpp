@@ -502,6 +502,38 @@ static void scen_limits(void)
     common_checks();
 }
 
+// --- 2b. auto-repeat ----------------------------------------------------------
+static void scen_repeat(void)
+{
+    printf("scenario: holding + / - steps quickly through the values\n");
+    reset_sim();
+    press(500, PLUS, 400);      // shorter than the repeat delay: one step
+    press(2000, PLUS, 1000);    // 1 step + repeats after 0.5 s
+    press(4000, PLUS, 6000);    // up to the limit
+    press(11000, MINUS, 6500);  // down to the limit
+    press(18500, RUN);          // start, then hold "+": ignored
+    press(20000, PLUS, 2000);
+    run_firmware(24);
+    check(text_at(1900) == "3:00", "a 0.4 s press is a single step (got %s)", text_at(1900).c_str());
+    check(text_at(2400) == "4:00", "no repeating during the first 0.4 s (got %s)", text_at(2400).c_str());
+    int m = atoi(text_at(3900).c_str());
+    check(m >= 9 && m <= 12, "a 1 s press makes several steps (3:00 -> %d:00)", m);
+    std::string after = text_at(3100);
+    check(text_at(3900) == after, "stepping stops on release (%s, later %s)", after.c_str(), text_at(3900).c_str());
+    check(text_at(10900) == "60:00", "stops at 60:00 without wrap (got %s)", text_at(10900).c_str());
+    check(text_at(18400) == "1:00", "stops at 1:00 (got %s)", text_at(18400).c_str());
+    int skipped = 0, prev = 0;
+    for (auto &f : frames_of()) {
+        int v = atoi(f.second.c_str());
+        if (f.first > 18000) break;
+        if (prev && abs(v - prev) > 1) skipped++;
+        prev = v;
+    }
+    check(skipped == 0, "every value on the way is shown (%d skipped)", skipped);
+    check(text_at(23500) == "0:55", "held '+' is ignored while counting (got %s)", text_at(23500).c_str());
+    common_checks();
+}
+
 // --- 3. countdown ------------------------------------------------------------
 static void scen_countdown(void)
 {
@@ -515,8 +547,9 @@ static void scen_countdown(void)
     double t_start = 0;
     for (auto &e : evlog)
         if (e.kind == "frame" && e.text == "1:59") { t_start = e.t / 1000; break; }
-    // the start is the release of "run" + debounce (24 ms) at about 1120 ms
-    check(t_start > 2100 && t_start < 2250, "1:59 appears ~1 s after the start (at %.1f ms)", t_start);
+    // the start is the release of "run" + debounce (24 ms) at about 1120 ms;
+    // remaining time is rounded down, so 1:59 comes with the first frame
+    check(t_start > 1120 && t_start < 1250, "1:59 appears at once after the release at 1120 ms (at %.1f ms)", t_start);
     bool seq_ok = true;
     int expected_min = 1, expected_sec = 59, n_frames = 0;
     std::string prev;
@@ -539,16 +572,23 @@ static void scen_countdown(void)
     }
     check(seq_ok && n_frames == 120, "frames 1:59 .. 0:00 in order, none skipped (%d frames)", n_frames);
     check(fabs((t_zero - t_start) - 119000) < 100, "0:00 comes %.1f s after 1:59 (expected 119.0 s)", (t_zero - t_start) / 1000);
-    int beeps = 0;
-    double beep_t = 0, beep_len = 0;
+    std::vector<double> on, off;
     for (auto &e : evlog) {
-        if (e.kind == "tone" && e.text.compare(0, 2, "ON") == 0) { beeps++; beep_t = e.t / 1000; }
-        if (e.kind == "tone" && e.text.compare(0, 3, "OFF") == 0) sscanf(e.text.c_str(), "OFF after %lf ms", &beep_len);
+        if (e.kind != "tone") continue;
+        (e.text.compare(0, 2, "ON") == 0 ? on : off).push_back(e.t / 1000);
     }
-    check(beeps == 1, "exactly one signal (%d)", beeps);
-    check(fabs(beep_len - 1000) < 5, "signal lasts %.0f ms", beep_len);
-    check(beep_t >= t_zero && beep_t - t_zero < 60, "signal starts right after 0:00 shown (+%.0f ms)", beep_t - t_zero);
-    check(text_at(t_zero + 1500) == "2:00", "2:00 again after the signal (got %s)", text_at(t_zero + 1500).c_str());
+    check(on.size() == 3 && off.size() == 3, "the signal is exactly 3 beeps (%zu on, %zu off)", on.size(), off.size());
+    if (on.size() == 3 && off.size() == 3) {
+        bool len_ok = true;
+        for (int i = 0; i < 3; i++) {
+            if (fabs(off[i] - on[i] - 200) > 5) len_ok = false;
+            if (i && fabs(on[i] - off[i - 1] - 200) > 5) len_ok = false;
+        }
+        check(len_ok, "each beep and each pause lasts 200 ms (first beep %.0f ms, first pause %.0f ms)",
+              off[0] - on[0], on[1] - off[0]);
+        check(fabs(on[0] - t_start - 120000) < 60, "signal starts %.2f s after the start (expected 120 s)", (on[0] - t_start) / 1000);
+    }
+    check(text_at(t_zero + 2500) == "2:00", "2:00 again after the signal (got %s)", text_at(t_zero + 2500).c_str());
     check(text_at(t_zero + 8000) == "2:00", "and it stays 2:00 (got %s)", text_at(t_zero + 8000).c_str());
     bool changed_by_pm = false;
     for (auto &f : frames_of())
@@ -571,7 +611,7 @@ static void scen_stop(void)
     press(1000, RUN);        // start
     press(6000, RUN);        // stop after ~5 s
     run_firmware(20);
-    check(text_at(5900) == "2:55" || text_at(5900) == "2:56", "counting before the stop (got %s)", text_at(5900).c_str());
+    check(text_at(5900) == "2:55", "counting before the stop (got %s)", text_at(5900).c_str());
     check(text_at(6500) == "2:00", "after the stop: 2:00, not the 3:00 set earlier (got %s)", text_at(6500).c_str());
     check(text_at(19000) == "2:00", "does not start by itself (got %s)", text_at(19000).c_str());
     int beeps = 0;
@@ -636,14 +676,14 @@ static void scen_long_count(void)
     for (int i = 0; i < 8; i++) press(300 + 150 * i, PLUS, 60, false);  // 2 -> 10
     press(2000, RUN);
     run_firmware(660);
-    double t_start = 0, t_zero = 0;
+    double t_start = 0, t_tone = 0;
     for (auto &e : evlog) {
         if (e.kind == "frame" && e.text == "9:59" && t_start == 0) t_start = e.t / 1000;
-        if (e.kind == "frame" && e.text.compare(0, 4, "0:00") == 0 && t_zero == 0) t_zero = e.t / 1000;
+        if (e.kind == "tone" && t_tone == 0) t_tone = e.t / 1000;
     }
     check(text_at(1900) == "10:00", "10:00 set (got %s)", text_at(1900).c_str());
-    double dur = (t_zero - (t_start - 1000)) / 1000;
-    check(fabs(dur - 600.0) < 0.1, "ready->0:00 takes %.3f s with an ideal 9.6 MHz clock (expect 600.000)", dur);
+    double dur = (t_tone - t_start) / 1000;
+    check(fabs(dur - 600.0) < 0.1, "start->signal takes %.3f s with an ideal 9.6 MHz clock (expect 600.000)", dur);
     common_checks();
 }
 
@@ -723,7 +763,7 @@ int main(int argc, char **argv)
 #ifdef SIM_CALIB
         {"calib", scen_calib}
 #else
-        {"basic", scen_basic}, {"limits", scen_limits}, {"countdown", scen_countdown},
+        {"basic", scen_basic}, {"limits", scen_limits}, {"repeat", scen_repeat}, {"countdown", scen_countdown},
         {"stop", scen_stop}, {"sleep", scen_sleep}, {"sleep_running", scen_sleep_running},
         {"long", scen_long_count}
 #if FEATURE_BAR
