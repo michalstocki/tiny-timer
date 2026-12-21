@@ -10,7 +10,7 @@ potrzebuje pełnej historii repozytorium. Uruchomienie z katalogu głównego:
 
 „scena” zapisuje plik .blend, „render” liczy klatki PNG (przerwany można wznowić),
 k/n to k-ta z n części klatek, do liczenia równolegle w osobnych procesach.
-„film” skleja klatki w MP4. „podglad KATALOG N,N,...” liczy pojedyncze klatki w połowie skali.
+„film” skleja klatki w MP4 (opcjonalnie pod inną ścieżkę), „szkic KATALOG [procent]” liczy wszystkie klatki w zmniejszonej skali (domyślnie 50 %). „podglad KATALOG N,N,...” liczy pojedyncze klatki w połowie skali.
 """
 import math
 import pathlib
@@ -51,6 +51,15 @@ TARGET_Z, TARGET_DROP = 23.0, 0.372  # mm, mm na stopień
 CAM_DIST, LENS = 290.0, 85.0
 BG = (0.62, 0.41, 0.25)  # kolor tła (liniowo)
 SAMPLES = 64
+# Kolekcje z zewnętrzną powłoką obudowy; tylko one biorą udział w morfingu
+SHELL = {"Przod", "Tyl", "Korpus", "Pokrywa", "Skorupa", "Dno", "Klapka", "Kapsle", "Znaki"}
+# Przejście między wersjami [klatki]: kurczenie, morfing w połowie drogi, wzrost z przestrzeleniem
+SHRINK, MORPH, GROW = 15, 10, 20
+BUDDING = 2         # pączkowanie tylko w pierwszych przejściach; dalej kliny są podobne i kurczenie
+                    # utrudniałoby zauważenie różnic, więc tam jest zwykły przeskok
+S_MIN = 0.70        # najmniejsza skala, przy której następuje podmiana
+MORPH_MID = 0.5     # jaką część drogi ku drugiej wersji pokonują punkty w chwili podmiany
+BACK = 2.0          # siła przestrzelenia przy wzroście (ok. 5 % ponad docelowy rozmiar)
 PANEL_GRAY = (0.28, 0.30, 0.33)  # przedni panel i klapki baterii w wersjach 0-6...
 BODY_WHITE = (0.90, 0.89, 0.84)  # ...w filmie dostają kolor korpusu
 
@@ -86,6 +95,10 @@ def load_version(name, rev, path, tmp):
                                    check=True, capture_output=True).stdout)
     with bpy.data.libraries.load(str(src)) as (a, b):
         b.objects = a.objects
+        b.collections = a.collections
+    groups = {ob.name: {c.name for c in ob.users_collection} for ob in b.objects if ob}
+    for c in b.collections:
+        bpy.data.collections.remove(c)
     obs = []
     for ob in b.objects:
         # pomijamy kopie w pozycji druku i bryły pomocnicze
@@ -95,7 +108,11 @@ def load_version(name, rev, path, tmp):
         bpy.context.scene.collection.objects.link(ob)
         obs.append(ob)
     bpy.context.view_layer.update()
+    print(name, "powłoka:", sorted(o.name for o in obs if groups[o.name] & SHELL), flush=True)
     for ob in obs:
+        shell = bool(groups[ob.name] & SHELL)
+        attr = ob.data.attributes.new("powloka", "BOOLEAN", "POINT")
+        attr.data.foreach_set("value", [shell] * len(ob.data.vertices))
         mat = material_for(ob)
         ob.data.materials.clear()
         ob.data.materials.append(mat)
@@ -117,34 +134,168 @@ def load_version(name, rev, path, tmp):
     return ob
 
 
-def constant_keys(id_data):
-    for layer in id_data.animation_data.action.layers:
+def fcurves(ob):
+    for layer in ob.animation_data.action.layers:
         for strip in layer.strips:
             for bag in strip.channelbags:
-                for fc in bag.fcurves:
-                    for k in fc.keyframe_points:
-                        k.interpolation = "CONSTANT"
+                yield from bag.fcurves
+
+
+def key(ob, path, frame, interp, easing="AUTO"):
+    """Klucz bieżącej wartości; interp i easing dotyczą odcinka od tego klucza do następnego."""
+    ob.keyframe_insert(path, frame=frame)
+    for fc in fcurves(ob):
+        if fc.data_path == path:
+            for k in fc.keyframe_points:
+                if k.co.x == frame:
+                    k.interpolation, k.easing, k.back = interp, easing, BACK
+
+
+def morph_group():
+    """Lekki morfing bez wspólnej topologii: każdy punkt przesuwa się w stronę najbliższego punktu
+    powierzchni poprzedniej lub następnej wersji, o podany ułamek drogi."""
+    g = bpy.data.node_groups.new("morfing", "GeometryNodeTree")
+    g.is_modifier = True
+    io = g.interface
+    io.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    io.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    for name in ("poprzednia", "nastepna"):
+        io.new_socket(name, in_out="INPUT", socket_type="NodeSocketObject")
+    for name in ("ku_poprzedniej", "ku_nastepnej"):
+        sock = io.new_socket(name, in_out="INPUT", socket_type="NodeSocketFloat")
+        sock.min_value, sock.max_value = 0.0, 1.0
+    n, link = g.nodes.new, g.links.new
+    gi, go, pos, setp = (n("NodeGroupInput"), n("NodeGroupOutput"), n("GeometryNodeInputPosition"),
+                         n("GeometryNodeSetPosition"))
+
+    def shell_attr():
+        a = n("GeometryNodeInputNamedAttribute")
+        a.data_type = "BOOLEAN"
+        a.inputs["Name"].default_value = "powloka"
+        return a
+
+    def inverted(a):
+        no = n("FunctionNodeBooleanMath")
+        no.operation = "NOT"
+        link(a.outputs["Attribute"], no.inputs[0])
+        return no
+
+    offsets = []
+    for obj_in, fac_in in (("poprzednia", "ku_poprzedniej"), ("nastepna", "ku_nastepnej")):
+        info, prox = n("GeometryNodeObjectInfo"), n("GeometryNodeProximity")
+        info.transform_space = "ORIGINAL"  # wszystkie wersje mają ten sam początek układu
+        prox.target_element = "FACES"
+        sub, scale = n("ShaderNodeVectorMath"), n("ShaderNodeVectorMath")
+        sub.operation, scale.operation = "SUBTRACT", "SCALE"
+        link(gi.outputs[obj_in], info.inputs["Object"])
+        inner = n("GeometryNodeDeleteGeometry")  # rzut tylko na zewnętrzną powłokę drugiej wersji
+        link(info.outputs["Geometry"], inner.inputs["Geometry"])
+        link(inverted(shell_attr()).outputs[0], inner.inputs["Selection"])
+        link(inner.outputs[0], prox.inputs["Geometry"])
+        link(prox.outputs["Position"], sub.inputs[0])
+        link(pos.outputs["Position"], sub.inputs[1])
+        link(sub.outputs[0], scale.inputs[0])
+        link(gi.outputs[fac_in], scale.inputs["Scale"])
+        offsets.append(scale)
+    add = n("ShaderNodeVectorMath")
+    add.operation = "ADD"
+    link(offsets[0].outputs[0], add.inputs[0])
+    link(offsets[1].outputs[0], add.inputs[1])
+    # Przesunięcie liczy się dla powłoki; każdy punkt wnętrza (wyświetlacz, płytki) bierze przesunięcie
+    # najbliższego punktu powłoki, więc jedzie razem z nią i nie przebija na zewnątrz.
+    store = n("GeometryNodeStoreNamedAttribute")
+    store.data_type, store.domain = "FLOAT_VECTOR", "POINT"
+    store.inputs["Name"].default_value = "przesuniecie"
+    link(gi.outputs["Geometry"], store.inputs["Geometry"])
+    link(add.outputs[0], store.inputs["Value"])
+    shell_only = n("GeometryNodeDeleteGeometry")
+    link(store.outputs[0], shell_only.inputs["Geometry"])
+    link(inverted(shell_attr()).outputs[0], shell_only.inputs["Selection"])
+    nearest = n("GeometryNodeSampleNearest")
+    link(shell_only.outputs[0], nearest.inputs["Geometry"])
+    link(pos.outputs["Position"], nearest.inputs["Sample Position"])
+    offset_attr = n("GeometryNodeInputNamedAttribute")
+    offset_attr.data_type = "FLOAT_VECTOR"
+    offset_attr.inputs["Name"].default_value = "przesuniecie"
+    sample = n("GeometryNodeSampleIndex")
+    sample.data_type, sample.domain = "FLOAT_VECTOR", "POINT"
+    link(shell_only.outputs[0], sample.inputs["Geometry"])
+    link(offset_attr.outputs["Attribute"], sample.inputs["Value"])
+    link(nearest.outputs["Index"], sample.inputs["Index"])
+    link(gi.outputs["Geometry"], setp.inputs["Geometry"])
+    link(sample.outputs["Value"], setp.inputs["Offset"])
+    link(setp.outputs[0], go.inputs["Geometry"])
+    return g, {s.name: s.identifier for s in io.items_tree if s.item_type == "SOCKET" and s.in_out == "INPUT"}
 
 
 def animate_versions(objs):
-    """Twarde przeskoki: każda wersja jest widoczna tylko w swoim przedziale klatek."""
-    f = 1
-    total = 0
-    for ob, (name, _, _, sec) in zip(objs, VERSIONS):
-        n = round(sec * FPS)
+    """Pierwsze BUDDING przejść to pączkowanie: wersja kurczy się i upodabnia do następnej,
+    w najmniejszym punkcie zostaje podmieniona, a następna rośnie z lekkim przestrzeleniem
+    i wraca do własnego kształtu. Pozostałe przejścia to twardy przeskok."""
+    group, sock = morph_group()
+    # morfing patrzy na kopie bez modyfikatora, inaczej sąsiednie wersje zależałyby od siebie w kółko
+    bases = bpy.data.collections.new("bazy morfingu")
+    bpy.context.scene.collection.children.link(bases)
+    base = []
+    for ob in objs[:BUDDING + 1]:
+        b = bpy.data.objects.new("baza " + ob.name, ob.data)
+        bases.objects.link(b)
+        b.hide_render = b.hide_viewport = True
+        base.append(b)
+
+    starts, f = [], 1
+    for _, _, _, sec in VERSIONS:
+        starts.append(f)
+        f += round(sec * FPS)
+    total = f - 1
+    for i, (ob, (name, *_)) in enumerate(zip(objs, VERSIONS)):
+        f, end = starts[i], (starts[i + 1] if i + 1 < len(objs) else None)
         for prop in ("hide_render", "hide_viewport"):
             if f > 1:
                 setattr(ob, prop, True)
-                ob.keyframe_insert(prop, frame=1)
+                key(ob, prop, 1, "CONSTANT")
             setattr(ob, prop, False)
-            ob.keyframe_insert(prop, frame=f)
-            if ob is not objs[-1]:
+            key(ob, prop, f, "CONSTANT")
+            if end:
                 setattr(ob, prop, True)
-                ob.keyframe_insert(prop, frame=f + n)
-        constant_keys(ob)
+                key(ob, prop, end, "CONSTANT")
+        bud_in, bud_out = 0 < i <= BUDDING, bool(end) and i < BUDDING
+        if not (bud_in or bud_out):
+            bpy.context.scene.timeline_markers.new(name, frame=f)
+            continue
+        mod = ob.modifiers.new("morfing", "NODES")
+        mod.node_group = group
+        inp = mod.properties.inputs  # Blender 5.2: wejścia modyfikatora jako mod.properties.inputs.<id>.value
+
+        def put(name, value):
+            getattr(inp, sock[name]).value = value
+
+        if bud_in:
+            put("poprzednia", base[i - 1])
+        if bud_out:
+            put("nastepna", base[i + 1])
+        to_prev = f'modifiers["morfing"].properties.inputs.{sock["ku_poprzedniej"]}.value'
+        to_next = f'modifiers["morfing"].properties.inputs.{sock["ku_nastepnej"]}.value'
+        if bud_in:  # wejście: rośnie z S_MIN, zaczyna w połowie drogi od poprzedniej wersji
+            ob.scale = (S_MIN,) * 3
+            key(ob, "scale", f, "BACK", "EASE_OUT")
+            ob.scale = (1,) * 3
+            key(ob, "scale", f + GROW, "LINEAR")
+            put("ku_poprzedniej", MORPH_MID)
+            key(ob, to_prev, f, "SINE", "EASE_OUT")
+            put("ku_poprzedniej", 0.0)
+            key(ob, to_prev, f + MORPH, "LINEAR")
+        if bud_out:  # wyjście: kurczy się do S_MIN i dochodzi do połowy drogi ku następnej wersji
+            ob.scale = (1,) * 3
+            key(ob, "scale", end - SHRINK, "CUBIC", "EASE_IN")
+            ob.scale = (S_MIN,) * 3
+            key(ob, "scale", end - 1, "LINEAR")
+            put("ku_nastepnej", 0.0)
+            key(ob, to_next, end - MORPH, "QUAD", "EASE_IN")
+            put("ku_nastepnej", MORPH_MID)
+            key(ob, to_next, end - 1, "LINEAR")
+        ob.scale = (1,) * 3
         bpy.context.scene.timeline_markers.new(name, frame=f)
-        f += n
-        total += n
     return total
 
 
@@ -315,7 +466,7 @@ def render(frames_dir, frames=None, percent=100, part=(1, 1)):
         print("KLATKA", f, flush=True)
 
 
-def encode(frames_dir):
+def encode(frames_dir, mp4=MP4):
     files = sorted(p.name for p in frames_dir.glob("[0-9]*.png"))
     expected = sum(round(v[3] * FPS) for v in VERSIONS)
     if len(files) != expected:
@@ -328,7 +479,8 @@ def encode(frames_dir):
         strip.elements.append(name)
     scene.frame_start, scene.frame_end = 1, len(files)
     r = scene.render
-    r.resolution_x, r.resolution_y, r.resolution_percentage, r.fps = 1080, 1920, 100, FPS
+    size = bpy.data.images.load(str(frames_dir / files[0])).size  # szkic ma połowę rozdzielczości
+    r.resolution_x, r.resolution_y, r.resolution_percentage, r.fps = size[0], size[1], 100, FPS
     scene.view_settings.view_transform = "Standard"
     r.image_settings.media_type = "VIDEO"
     r.image_settings.file_format = "FFMPEG"
@@ -338,10 +490,10 @@ def encode(frames_dir):
     r.ffmpeg.ffmpeg_preset = "BEST"
     r.ffmpeg.gopsize = FPS // 2
     r.ffmpeg.audio_codec = "NONE"
-    r.filepath = str(MP4)
+    r.filepath = str(mp4)
     r.use_file_extension = False
     bpy.ops.render.render(animation=True)
-    print(f"Film: {MP4}")
+    print(f"Film: {mp4}")
 
 
 if __name__ == "__main__":
@@ -353,7 +505,9 @@ if __name__ == "__main__":
         render(pathlib.Path(args[1]).resolve(), part=part)
     elif args[0] == "podglad":
         render(pathlib.Path(args[1]).resolve(), [int(x) for x in args[2].split(",")], 50)
+    elif args[0] == "szkic":
+        render(pathlib.Path(args[1]).resolve(), percent=int(args[2]) if len(args) > 2 else 50)
     elif args[0] == "film":
-        encode(pathlib.Path(args[1]).resolve())
+        encode(pathlib.Path(args[1]).resolve(), pathlib.Path(args[2]).resolve() if len(args) > 2 else MP4)
     else:
         sys.exit(__doc__)
