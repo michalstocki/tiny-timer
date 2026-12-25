@@ -1,8 +1,7 @@
 /* Shared time base and button engine (included by main.c and calib.c).
  *
- * Timer0 runs an 8 ms tick (ATtiny13A: 9.6 MHz / 1024 / 75; ATtiny25/45/85,
- * "plan B": 8 MHz / 256 / 250 -- both exactly 125 ticks per second); the
- * ISR counts whole ticks, so there is no drift beyond the RC oscillator
+ * Timer0 runs an 8 ms tick (9.6 MHz / 1024 / 75, exactly 125 ticks per
+ * second); the ISR counts whole ticks, so there is no drift beyond the RC oscillator
  * error. It also decodes the three buttons:
  *   "run"  PB3 to GND (internal pull-up)
  *   "+"/"-" PB4 = ADC2, resistor ladder, free running 8 bit ADC
@@ -37,19 +36,9 @@ extern "C" void sim_sleep(void);
 #define REPEAT_DELAY 63    /* x 8 ms = 0.5 s: hold time before repeating  */
 #define REPEAT_TICKS 10    /* x 8 ms = 80 ms: one step (a frame is ~35 ms) */
 
-#if defined(__AVR_ATtiny13A__) || defined(__AVR_ATtiny13__)
 #define TICK_VECT TIM0_COMPA_vect
 #define TICK_TOP (75 - 1)                   /* clk/1024: 9375 Hz, 75 counts = 8 ms */
 #define CS_TICK ((1 << CS02) | (1 << CS00)) /* clk/1024 */
-#else /* ATtiny25/45/85 */
-#define TICK_VECT TIMER0_COMPA_vect
-#define TICK_TOP (250 - 1)                  /* clk/256: 31250 Hz, 250 counts = 8 ms */
-#define CS_TICK (1 << CS02)                 /* clk/256 */
-#ifndef TIMSK0
-#define TIMSK0 TIMSK                        /* register is called TIMSK here */
-#define TIFR0 TIFR
-#endif
-#endif
 #define CS_TONE ((1 << CS01) | (1 << CS00)) /* clk/64   */
 /* Tone: Timer0 CTC, OC0B toggles every OCR0A+1 counts of clk/64, so
  * f = F_CPU / 128 / (OCR0A + 1). */
@@ -66,9 +55,6 @@ HOTVAR(held, "r6"); /* ISR: "run" is pressed (debounced)    */
 HOTVAR(cnt, "r7");  /* ISR: ticks the raw code is stable    */
 HOTVAR(running, "r8");
 HOTVAR(seen, "r9"); /* seconds already handled by main      */
-#ifdef AUTO_SLEEP_S
-HOTVAR(mark, "r10"); /* secs at the last user activity      */
-#endif
 
 ISR(TICK_VECT)
 {
@@ -152,12 +138,6 @@ static void wait_event(void)
         REFRESH(secs);
         if (ev || (running && seen != secs))
             return;
-#ifdef AUTO_SLEEP_S
-        if (!running && (uint8_t)(secs - mark) >= AUTO_SLEEP_S) {
-            ev = B_LONG;                /* idle too long: go to sleep      */
-            return;
-        }
-#endif
         snooze(0);                  /* until the next 8 ms tick        */
     }
 }

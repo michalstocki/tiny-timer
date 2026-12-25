@@ -7,9 +7,8 @@ CC      := $(AVR_BIN)avr-gcc
 OBJCOPY := $(AVR_BIN)avr-objcopy
 SIZE    := $(AVR_BIN)avr-size
 
-MCU    ?= attiny13a
-MCU_B  ?= attiny85
-F_CPU  ?= 9600000UL
+MCU    := attiny13a
+F_CPU  := 9600000UL
 CFLAGS  = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -Os -std=gnu99 -Wall -Wextra \
           $(foreach n,2 3 4 5 6 7 8 9 10 11,-ffixed-r$(n)) \
           -fno-split-wide-types -fno-tree-ter -fno-move-loop-invariants \
@@ -24,7 +23,7 @@ AVRPART ?= t13
 ISP      = $(AVRDUDE) -c stk500v1 -b 19200 -p $(AVRPART) -P $(PORT)
 
 # Optional overrides:  make OSCCAL_VAL=0x5A TEMPO=180 MELODY_HIGH=1 OLED_FLIP=0
-EXTRA  = $(foreach v,OSCCAL_VAL TONE_HZ TEMPO MELODY_HIGH AUTO_SLEEP_S OLED_ADDR OLED_FLIP OLED_COM_CFG CAL_MIN FEATURE_BAR FEATURE_BELL,$(if $($(v)),-D$(v)=$($(v))))
+EXTRA  = $(foreach v,OSCCAL_VAL TONE_HZ TEMPO MELODY_HIGH OLED_ADDR OLED_FLIP OLED_COM_CFG CAL_MIN,$(if $($(v)),-D$(v)=$($(v))))
 
 OUT   = build
 # Library code shared by every program
@@ -62,7 +61,7 @@ size: $(PROGS:%=$(OUT)/%.elf)
 	@for p in $(PROGS); do echo "== $$p"; $(SIZE) -C --mcu=$(MCU) $(OUT)/$$p.elf; done
 
 # ---- programming through ArduinoISP (see docs/programowanie.md) -----------
-# make sig PORT=/dev/cu.usbmodemXXXX            read the device signature
+# make sig PORT=/dev/cu.usbmodemXXXX            read the device signature (0x1e9007)
 # make fuses PORT=...                           9.6 MHz, CKDIV8 off, BOD off
 # make flash PROG=timer PORT=...                write build/<PROG>.hex
 PROG ?= timer
@@ -76,12 +75,7 @@ fuses:
 flash: build/$(PROG).hex
 	$(ISP) -U flash:w:build/$(PROG).hex:i
 
-# Plan B: ATtiny25/45/85 (8 MHz internal oscillator, same pins) with the
-# optional frame (progress bar) and bell icon:  make planb MCU=attiny85
-planb:
-	$(MAKE) MCU=$(or $(MCU_B),attiny85) F_CPU=8000000UL FEATURE_BAR=1 FEATURE_BELL=1 OUT=build-$(or $(MCU_B),attiny85) all
-
 clean:
-	rm -rf build build-attiny25 build-attiny45 build-attiny85
+	rm -rf build
 
-.PHONY: all size clean heat planb sig fuses flash
+.PHONY: all size clean heat sig fuses flash

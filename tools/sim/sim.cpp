@@ -1,4 +1,4 @@
-// Host simulation of the timer firmware (firmware/src/main.c, oled.c, render.c
+// Host simulation of the timer firmware (firmware/<mcu>/src: main.c, oled.c, render.c
 // and timebase.h are compiled UNMODIFIED against mock <avr/...> headers).
 //
 // What it checks: the state machine, button decoding/debouncing, timing in
@@ -42,7 +42,7 @@ struct Ev {
     double t;
     std::string kind;
     std::string text;
-    int bar = -1;  // frame events: lit pixels on the 1 px border
+    int bar = -1;  // ATtiny85 frame events: lit pixels of the progress frame
 };
 static std::vector<Ev> evlog;
 static void logev(const char *kind, const char *fmt, ...)
@@ -126,9 +126,11 @@ static bool vertical_mode = false, page_range_ok = false;
 static uint8_t pixels[32][128];
 static int frames = 0;
 static std::string last_text;
-static bool last_bell = false;
 static int init_count = 0;
 
+#if SIM_85
+#include "ocr85.h"
+#else
 static const uint8_t FONT[11][5] = {
     {0x3E, 0x51, 0x49, 0x45, 0x3E}, {0x00, 0x42, 0x7F, 0x40, 0x00},
     {0x42, 0x61, 0x51, 0x49, 0x46}, {0x21, 0x41, 0x45, 0x4B, 0x31},
@@ -167,14 +169,14 @@ static std::string ocr(void)
             int lit_out = 0;
             for (int y = 0; y < 32; y++)
                 for (int x = 0; x < 128; x++)
-                    if (pixels[y][x] && (x < x0 || x >= x0 + 18 * ncell) && !(x >= 106 && x < 122 && y >= 8 && y < 24) &&
-                        !(x == 0 || x == 127 || y == 0 || y == 31))
+                    if (pixels[y][x] && (x < x0 || x >= x0 + 18 * ncell))
                         lit_out++;
             if (lit_out == 0) return s;
         }
     }
     return "?";
 }
+#endif
 
 static void finish_xfer(void)
 {
@@ -210,16 +212,11 @@ static void finish_xfer(void)
                 pixels[page * 8 + bit][col] = (b[2 + i] >> bit) & 1;
         }
         frames++;
-        int bell_px = 0;
-        for (int y = 8; y < 24; y++)
-            for (int x = 106; x < 122; x++) bell_px += pixels[y][x];
-        last_bell = bell_px > 100;
         last_text = ocr();
-        logev("frame", "%s%s%s", last_text.c_str(), last_bell ? " +bell" : "", display_on ? "" : " (display OFF)");
-        int bar = 0;
-        for (int x = 0; x < 128; x++) bar += pixels[0][x] + pixels[31][x];
-        for (int y = 1; y < 31; y++) bar += pixels[y][0] + pixels[y][127];
-        evlog.back().bar = bar;
+        logev("frame", "%s%s", last_text.c_str(), display_on ? "" : " (display OFF)");
+#if SIM_85
+        evlog.back().bar = bar_pixels();
+#endif
     } else {
         logev("bus", "unknown control byte 0x%02X", b[1]);
     }
@@ -285,10 +282,15 @@ static double note_hz = 0, note_start = 0;
 
 static void tone_check(void)
 {
+#if SIM_85  // Timer1, cleared by OCR1C, toggles OC1A
+    int cs = TCCR1.v & 15, top = OCR1C.v, d = cs ? 1 << (cs - 1) : 0;
+    bool want = (TCCR1.v & (1 << COM1A0)) && (TCCR1.v & (1 << CTC1)) && d && (DDRB.v & (1 << PB1));
+#else       // Timer0, cleared by OCR0A, toggles OC0B
     static const int div[8] = {0, 1, 8, 64, 256, 1024, 0, 0};
-    int d = div[TCCR0B.v & 7];
+    int d = div[TCCR0B.v & 7], top = OCR0A.v;
     bool want = (TCCR0A.v & (1 << COM0B0)) && d && (DDRB.v & (1 << PB1));
-    double f = want ? (double)F_CPU / (2.0 * d * (OCR0A.v + 1)) : 0;
+#endif
+    double f = want ? (double)F_CPU / (2.0 * d * (top + 1)) : 0;
     if (f != note_hz) {
         if (note_hz && now_us - note_start > 1000)
             notes.push_back({note_start / 1000, note_hz, (now_us - note_start) / 1000});
@@ -366,7 +368,9 @@ extern "C" void sim_sleep(void)
                 logev("wake", "pin change on PB3 (level %d)", level);
                 // the oscillator restarts; ticks resume from now
                 if (timer_running()) next_tick_us = now_us + tick_period_us;
+#if !SIM_85  // the ATtiny85 version never powers down
                 PCINT0_vect();
+#endif
                 return;
             }
         }
@@ -382,6 +386,7 @@ static void wr_tccr0b(uint8_t o, uint8_t n) { timer_reconfig(o != n); tone_check
 static void wr_ocr0a(uint8_t, uint8_t) { timer_reconfig(false); tone_check(); }
 static void wr_tcnt0(uint8_t, uint8_t) { timer_reconfig(true); }
 static void wr_timsk0(uint8_t, uint8_t) {}
+static void wr_timer1(uint8_t, uint8_t) { tone_check(); }
 
 #include <avr/regs_undef.h>
 static void init_regs(void)
@@ -395,6 +400,8 @@ static void init_regs(void)
     R.OCR0A.on_write = wr_ocr0a;
     R.TCNT0.on_write = wr_tcnt0;
     R.TIMSK0.on_write = wr_timsk0;
+    R.TCCR1.on_write = wr_timer1;
+    R.OCR1C.on_write = wr_timer1;
     R.OSCCAL.v = 0x55;
 }
 
@@ -472,6 +479,9 @@ static void common_checks(void)
     check(bad == 0, "no malformed I2C transactions (%d)", bad);
 }
 
+#if SIM_85
+#include "scenarios85.h"
+#else
 // --- 1. power-on, +/- ------------------------------------------------------
 static void scen_basic(void)
 {
@@ -696,46 +706,7 @@ static void scen_long_count(void)
     }
     check(text_at(1900) == "10:00", "10:00 set (got %s)", text_at(1900).c_str());
     double dur = (t_tone - t_start) / 1000;
-    check(fabs(dur - 600.0) < 0.1, "start->signal takes %.3f s with an ideal 9.6 MHz clock (expect 600.000)", dur);
-    common_checks();
-}
-
-#if FEATURE_BAR
-// --- 8. progress frame ----------------------------------------------------------
-static void scen_bar(void)
-{
-    printf("scenario: progress frame = ceil(316 * remaining / total), bell only at the signal\n");
-    reset_sim();
-    press(500, MINUS, 60, false);   // 1:00 (60 s) keeps the run short
-    press(1000, RUN);
-    run_firmware(75);
-    int n = 0, bad = 0, first_bar = -1, last_bar = -1;
-    bool bell_early = false, bell_at_zero = false, bell_after = false;
-    double t_zero = 0;
-    for (auto &e : evlog) {
-        if (e.kind != "frame") continue;
-        std::string t = e.text.substr(0, e.text.find(' '));
-        bool bell = e.text.find("+bell") != std::string::npos;
-        if (t == "0:00") { t_zero = e.t; if (bell) bell_at_zero = true; }
-        else if (bell) { if (t_zero == 0) bell_early = true; else bell_after = true; }
-        int m = 0, sec = 0;
-        if (t_zero && e.t > t_zero) continue;  // ready screen after the signal
-        if (sscanf(t.c_str(), "%d:%d", &m, &sec) != 2) continue;
-        if (e.t / 1000 < 1000) { if (first_bar < 0) first_bar = e.bar; continue; }
-        int rem = m * 60 + sec;
-        int want = (316 * rem + 59) / 60;   // ceil
-        if (e.t < 1000e3 + 1) {}
-        n++;
-        if (e.bar != want) {
-            bad++;
-            if (bad < 5) printf("    t=%.0f ms %s: bar=%d expected %d\n", e.t / 1000, t.c_str(), e.bar, want);
-        }
-        last_bar = e.bar;
-    }
-    check(first_bar == 316, "frame is complete (316 px) when ready (%d)", first_bar);
-    check(n >= 60 && bad == 0, "%d counting frames, %d with a wrong pixel count", n, bad);
-    check(last_bar == 0, "frame is empty at 0:00 (%d)", last_bar);
-    check(bell_at_zero && !bell_early && !bell_after, "bell icon only on the 0:00 frame");
+    check(fabs(dur - 600.0) < 0.1, "start->signal takes %.3f s with an ideal clock (expect 600.000)", dur);
     common_checks();
 }
 #endif
@@ -775,29 +746,40 @@ int main(int argc, char **argv)
     struct S { const char *name; void (*fn)(void); } list[] = {
 #ifdef SIM_CALIB
         {"calib", scen_calib}
+#elif SIM_85
+        SCENARIOS_85
 #else
         {"basic", scen_basic}, {"limits", scen_limits}, {"repeat", scen_repeat}, {"countdown", scen_countdown},
         {"stop", scen_stop}, {"sleep", scen_sleep}, {"sleep_running", scen_sleep_running},
         {"long", scen_long_count}
-#if FEATURE_BAR
-        , {"bar", scen_bar}
-#endif
 #endif
     };
     int total_fail = 0;
+    // firmware keeps state in statics: one process per scenario, all at once
+    struct Job { pid_t pid; FILE *out; };
+    std::vector<Job> jobs;
     for (auto &s : list) {
         if (only && strcmp(only, s.name)) continue;
         fflush(stdout);
-        pid_t pid = fork();  // firmware keeps state in statics: one process per scenario
-        if (pid == 0) {
+        Job job;
+        job.out = tmpfile();
+        job.pid = fork();
+        if (job.pid == 0) {
+            dup2(fileno(job.out), 1);
             s.fn();
             printf("  -> %d checks, %d failed\n", checks, failures);
             fflush(stdout);
             _exit(failures ? 1 : 0);
         }
+        jobs.push_back(job);
+    }
+    for (auto &job : jobs) {
         int st = 0;
-        waitpid(pid, &st, 0);
+        waitpid(job.pid, &st, 0);
         if (!WIFEXITED(st) || WEXITSTATUS(st)) total_fail++;
+        rewind(job.out);
+        for (int c; (c = fgetc(job.out)) != EOF;) putchar(c);
+        fclose(job.out);
     }
     printf("\n%s: %d scenario(s) with failures\n", total_fail ? "FAILED" : "ALL PASSED", total_fail);
     return total_fail ? 1 : 0;

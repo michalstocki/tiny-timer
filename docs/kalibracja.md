@@ -3,6 +3,8 @@
 Wewnętrzny oscylator RC ATtiny13A jest dokładny tylko do kilku procent i zależy od egzemplarza, napięcia i temperatury (dokładnych granic nie podaję z pamięci; sprawdź w nocie katalogowej). Cel: **błąd poniżej 1% na 10 minutach (poniżej 6 s)**.
 Minutnik liczy czas w całkowitych tykach 8 ms z Timera0 (125 tyków = 1 s, bez dryfu), więc cały błąd pochodzi z częstotliwości oscylatora. Rejestr `OSCCAL` ją koryguje.
 
+Dla ATtiny85 `OSCCAL` ma inny zakres: [attiny85.md](attiny85.md).
+
 Wartości liczbowe poniżej (krok OSCCAL, wpływ napięcia) **zmierzysz sam** — nie podaję ich z pamięci.
 
 ## Procedura

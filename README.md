@@ -1,6 +1,6 @@
-# Minutnik na ATtiny13A
+# Minutnik na ATtiny13A i ATtiny85
 
-Firmware w czystym C (`avr-gcc -Os`, bez Arduino core), instrukcja montażu na płytce stykowej, programowanie przez Arduino UNO, kalibracja i testy odbiorcze. Materiały dla użytkownika są po polsku.
+Dwie niezależne wersje firmware: **ATtiny13A** (sam minutnik, zamknięta) i **ATtiny85** (zegar i minutnik z ramką postępu, rozwijana dalej). Firmware w czystym C (`avr-gcc -Os`, bez Arduino core), instrukcja montażu na płytce stykowej, programowanie przez Arduino UNO, kalibracja i testy odbiorcze. Materiały dla użytkownika są po polsku.
 
 | Co | Gdzie |
 | --- | --- |
@@ -9,19 +9,20 @@ Firmware w czystym C (`avr-gcc -Os`, bez Arduino core), instrukcja montażu na p
 | Kalibracja czasu (OSCCAL) | [docs/kalibracja.md](docs/kalibracja.md) |
 | Testy odbiorcze (tabela do wypełnienia) | [docs/testy-odbiorcze.md](docs/testy-odbiorcze.md) |
 | Diagnostyka | [docs/diagnostyka.md](docs/diagnostyka.md) |
-| Plan B: ATtiny25/45/85 z ramką i dzwonkiem | [docs/plan-b.md](docs/plan-b.md) |
+| Wersja ATtiny85: różnice, programowanie | [docs/attiny85.md](docs/attiny85.md) |
+| Plan aktualizacji ATtiny85: zegar, ramka po obrysie, gładkie cyfry | [docs/attiny85-plan.md](docs/attiny85-plan.md) |
 | Netlista i mapa pinów | [docs/schemat.md](docs/schemat.md) |
 | Gotowe pliki `.hex` i raport `avr-size` | `dist/` |
-| Źródła firmware i `Makefile` | `firmware/` |
+| Źródła firmware i `Makefile` | `firmware/attiny13a/`, `firmware/attiny85/` |
 | Generator rysunków/instrukcji i weryfikacja sieci | `tools/breadboard/` |
 | Symulacja logiki firmware na komputerze | `tools/sim/` |
 
 ## Szybki start
 
 ```bash
-cd firmware
+cd firmware/attiny13a                   # albo firmware/attiny85
 make                                    # buduje i drukuje rozmiary (avr-gcc z PATH lub z Arduino IDE)
-make sig   PORT=/dev/cu.usbmodemXXXX    # Etap 1: sygnatura 0x1e9007 (ATtiny w gnieździe programatora)
+make sig   PORT=/dev/cu.usbmodemXXXX    # Etap 1: sygnatura 0x1e9007, dla ATtiny85 0x1e930b (ATtiny w gnieździe programatora)
 make fuses PORT=/dev/cu.usbmodemXXXX    # Etap 2
 make flash PROG=test_tone PORT=...      # Etapy 3-5: test_tone, test_display, test_buttons
 make flash PROG=timer PORT=...          # Etap 6
@@ -30,8 +31,8 @@ make flash PROG=timer PORT=...          # Etap 6
 Weryfikacja bez sprzętu:
 
 ```bash
-tools/sim/run.sh                                 # logika minutnika (ATtiny13A)
-SIM_FLAGS="-DFEATURE_BAR=1 -DFEATURE_BELL=1" tools/sim/run.sh   # plan B
-SIM_TARGET=calib tools/sim/run.sh                # program kalibracyjny
+tools/sim/run.sh                     # obie wersje; tylko jedna: tools/sim/run.sh attiny85
+SIM_TARGET=calib tools/sim/run.sh    # program kalibracyjny
+python3 tools/test_ui85.py           # obraz ATtiny85 piksel po pikselu
 cd tools/breadboard && python3 design.py && python3 test_design.py
 ```
