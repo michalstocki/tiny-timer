@@ -1,11 +1,11 @@
-/* Host test for firmware/src/render.c: renders a frame into a 128x32 pixel
+/* Host test for firmware/<mcu>/src/render.c: renders a frame into a 128x32 pixel
  * array (decoding the same byte stream the OLED receives in vertical
  * addressing mode) and prints it as ASCII art / PGM.
  *
- *   cc -DFEATURE_BAR=1 -DFEATURE_BELL=1 -Ifirmware/src -o host_render \
- *      tools/host_render.c firmware/src/render.c && ./host_render 0 2 0 0
+ *   cc -Ifirmware/attiny85/src -o host_render tools/host_render.c \
+ *      firmware/attiny85/src/render.c && ./host_render 0 2 0 0
  *
- * Arguments: m10 m1 s10 s1 [bar_lit] [bell]  (digits of the time)          */
+ * Arguments: m10 m1 s10 s1 [bar_erased] [hidden]  (the last two: attiny85) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,7 +24,7 @@ void oled_put(uint8_t b)
 int main(int argc, char **argv)
 {
     if (argc < 5) {
-        fprintf(stderr, "usage: %s m10 m1 s10 s1 [bar_lit [bell]]\n", argv[0]);
+        fprintf(stderr, "usage: %s m10 m1 s10 s1 [bar_erased [hidden]]\n", argv[0]);
         return 2;
     }
     for (int i = 0; i < 5; i++)
@@ -34,11 +34,9 @@ int main(int argc, char **argv)
     txt[2] = GLYPH_COLON;
     txt[3] = atoi(argv[3]);
     txt[4] = atoi(argv[4]);
-#if FEATURE_BAR
-    bar_lit = argc > 5 ? atoi(argv[5]) : BAR_PIXELS;
-#endif
-#if FEATURE_BELL
-    bell = argc > 6 ? atoi(argv[6]) : 0;
+#ifdef BAR_STEPS
+    bar_erased = argc > 5 ? atoi(argv[5]) : 0;
+    hidden = argc > 6 ? atoi(argv[6]) : 0;
 #endif
     render_frame();
     if (n != 512) {

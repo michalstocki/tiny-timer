@@ -23,10 +23,6 @@
 #define MIN_MIN 1    /* lowest settable time, minutes (1:00); max is 60:00 */
 /* OSCCAL_VAL: oscillator calibration found with the calib program. */
 
-#if FEATURE_BAR
-NOINIT static uint16_t total;   /* set time in seconds                     */
-NOINIT static int16_t q, r;     /* progress bar: bar_lit = q + 1           */
-#endif
 
 /* Decrement the decimal number whose last digit is txt[i]; digits are
  * m10 m1 : s10 s1 (indices 0 1 . 3 4), seconds roll over at 59. */
@@ -39,7 +35,7 @@ static void dec(uint8_t i)
     txt[i]--;
 }
 
-static void ready(void) /* 2:00, full frame, waiting for "run" */
+static void ready(void) /* 2:00, waiting for "run" */
 {
     running = 0;
     txt[0] = 0;
@@ -47,9 +43,6 @@ static void ready(void) /* 2:00, full frame, waiting for "run" */
     txt[2] = GLYPH_COLON;
     txt[3] = 0;
     txt[4] = 0;
-#if FEATURE_BAR
-    bar_lit = BAR_PIXELS;
-#endif
     oled_draw();
 }
 
@@ -116,9 +109,6 @@ int main(void)
             wait_event();
             e = ev;
             ev = 0;
-#ifdef AUTO_SLEEP_S
-            mark = secs;
-#endif
 
             if (e == B_LONG) {
                 break;
@@ -127,14 +117,6 @@ int main(void)
                     ready();            /* stop (not pause) -> 2:00        */
                 } else {
                     running = 1;
-#if FEATURE_BAR
-                    {
-                        uint8_t m = (t[0] << 3) + (t[0] << 1) + t[1];
-                        total = (m << 6) - (m << 2);   /* minutes * 60 */
-                    }
-                    q = BAR_PIXELS - 1;
-                    r = total - 1;
-#endif
                     cli();              /* first second starts now         */
                     TCNT0 = 0;
                     tick = 0;
@@ -161,24 +143,9 @@ int main(void)
                 if (t[0] | t[1] | t[3] | t[4]) {
 next_second:
                     dec(4);
-#if FEATURE_BAR
-                    r -= BAR_PIXELS;
-                    while (r < 0) {
-                        r += total;
-                        q--;
-                    }
-                    bar_lit = q + 1;
-#endif
                     oled_draw();
                 } else {                /* 0:00 is over: signal            */
-#if FEATURE_BELL
-                    bell = 1;
-                    oled_draw();
-#endif
                     play();
-#if FEATURE_BELL
-                    bell = 0;
-#endif
                     ready();
                     ev = 0;
                 }

@@ -17,3 +17,9 @@
 #define GIFR R.GIFR
 #define PCMSK R.PCMSK
 #define OSCCAL R.OSCCAL
+/* ATtiny85 only (its TIMSK holds the bits of TIMSK0) */
+#define TIMSK TIMSK0
+#define TCCR1 R.TCCR1
+#define OCR1A R.OCR1A
+#define OCR1C R.OCR1C
+#define TCNT1 R.TCNT1
