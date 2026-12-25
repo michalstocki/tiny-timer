@@ -47,7 +47,13 @@ static const uint16_t bell_bmp[16] PROGMEM = {
 };
 #endif
 
-NOINIT static uint8_t x; /* column being produced */
+/* Column being produced. Lives in a register (build with -ffixed-r11), like
+ * the hot variables in timebase.h: saves flash on every access. */
+#ifdef __AVR__
+register uint8_t x asm("r11");
+#else
+static uint8_t x;
+#endif
 
 /* Emit one screen column. f = 7 font rows (bit0 = top). Every font row
  * becomes 3 screen rows: font row k -> rows 5+3k .. 7+3k (text is 21 px
@@ -98,15 +104,18 @@ static void col(uint8_t f)
 void render_frame(void)
 {
     uint8_t ci = !txt[0];            /* first cell drawn                   */
+    uint8_t left = ci ? 28 : 19;     /* uint8_t throughout: smaller code   */
 
     x = 0;
-    while (x < (ci ? 28 : 19))
+    while (x < left)
         col(0);
     for (; ci < 5; ci++) {
-        for (uint8_t fc = 0; fc < 6; fc++) {
-            uint8_t f = 0, g = txt[ci]; /* 6th column is the gap           */
-            if (fc < 5)
-                f = pgm_read_byte(&font[(g << 2) + g + fc]);
+        uint8_t g = txt[ci];
+        const uint8_t *p = &font[(uint8_t)((g << 2) + g)];
+        for (uint8_t fc = 6; fc; fc--) {
+            uint8_t f = 0;           /* 6th column is the gap              */
+            if (fc != 1)
+                f = pgm_read_byte(p++);
             col(f);
             col(f);
             col(f);

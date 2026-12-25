@@ -24,6 +24,7 @@ struct Reg {
         return *this;
     }
     Reg &operator|=(int x) { return *this = (uint8_t)((uint8_t)*this | x); }
+    Reg &operator^=(int x) { return *this = (uint8_t)((uint8_t)*this ^ x); }
     Reg &operator&=(int x) { return *this = (uint8_t)((uint8_t)*this & x); }
 };
 

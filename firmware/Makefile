@@ -11,7 +11,7 @@ MCU    ?= attiny13a
 MCU_B  ?= attiny85
 F_CPU  ?= 9600000UL
 CFLAGS  = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -Os -std=gnu99 -Wall -Wextra \
-          $(foreach n,2 3 4 5 6 7 8 9 10,-ffixed-r$(n)) \
+          $(foreach n,2 3 4 5 6 7 8 9 10 11,-ffixed-r$(n)) \
           -fno-split-wide-types -fno-tree-ter -fno-move-loop-invariants \
           -ffunction-sections -fdata-sections -fno-jump-tables -flto $(EXTRA)
 LDFLAGS = -mmcu=$(MCU) -Wl,--gc-sections -flto -Os
@@ -23,8 +23,8 @@ PORT    ?= /dev/cu.usbmodem1101
 AVRPART ?= t13
 ISP      = $(AVRDUDE) -c stk500v1 -b 19200 -p $(AVRPART) -P $(PORT)
 
-# Optional overrides:  make OSCCAL_VAL=0x5A TONE_HZ=2500 BEEP_MS=800 OLED_FLIP=0
-EXTRA  = $(foreach v,OSCCAL_VAL TONE_HZ BEEP_MS AUTO_SLEEP_S OLED_ADDR OLED_FLIP OLED_COM_CFG CAL_MIN FEATURE_BAR FEATURE_BELL,$(if $($(v)),-D$(v)=$($(v))))
+# Optional overrides:  make OSCCAL_VAL=0x5A TEMPO=180 MELODY_HIGH=1 OLED_FLIP=0
+EXTRA  = $(foreach v,OSCCAL_VAL TONE_HZ TEMPO MELODY_HIGH AUTO_SLEEP_S OLED_ADDR OLED_FLIP OLED_COM_CFG CAL_MIN FEATURE_BAR FEATURE_BELL,$(if $($(v)),-D$(v)=$($(v))))
 
 OUT   = build
 # Library code shared by every program
