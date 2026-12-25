@@ -25,7 +25,16 @@ extern uint8_t hidden;
 #define BAR_STEPS 800
 extern uint16_t bar_erased;
 
-void oled_init(void); /* init + display on (charge pump on)         */
+/* Brightness (contrast register, 0..255). */
+#ifndef CONTRAST
+#define CONTRAST 0x7F     /* full: the reset value of the SSD1306       */
+#endif
+#ifndef DIM_CONTRAST
+#define DIM_CONTRAST 0x01 /* unused clock                               */
+#endif
+
+void oled_init(void); /* init + display on, full brightness         */
+void oled_contrast(uint8_t v);
 void oled_off(void);  /* display off + charge pump off (sleep)      */
 void oled_draw(void); /* stream one whole frame                     */
 

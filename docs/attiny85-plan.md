@@ -1,6 +1,6 @@
 # Plan aktualizacji: ATtiny85 z zegarem i ramką po obrysie okna
 
-Stan: **etapy 1–4 wdrożone i sprawdzone w symulacji, nie na sprzęcie**. Został etap 5. Rozmiar: 3124 z 8192 B flash.
+Stan: **etapy 1–4 sprawdzone na sprzęcie; etap 5 wdrożony i sprawdzony w symulacji**. Zostały pomiary na sprzęcie: prąd i błąd dobowy. Rozmiar: 3394 z 8192 B flash.
 
 ![Podgląd ekranów w oknie obudowy](img/attiny85-podglad.svg)
 
@@ -18,7 +18,7 @@ Ustalone 25.12.2026.
 | 4 | Margines ramki | **Jednakowy z każdej strony**, 2,5 mm od krawędzi okna | Ramka jest węższa od matrycy: 118 ze 128 px. |
 | 5 | Nieużywany minutnik | **Po 15 s wraca zegar** | „run” w trakcie odliczania wraca do 2:00, jak dotąd. |
 
-Przytrzymanie „run” 2 s ma gasić ekran, a czas ma biec dalej; „run” go zapala (etap 5, na razie przytrzymanie nic nie robi). Głębokie uśpienie odpada, bo zatrzymałoby zegar, więc procesor czeka w lekkim uśpieniu.
+Przytrzymanie „run” 2 s gasi ekran, a czas biegnie dalej; „run” tylko go zapala. Odliczanie też trwa dalej, a sygnał sam zapala ekran. Podczas ustawiania przytrzymanie nic nie robi. Głębokie uśpienie odpada, bo zatrzymałoby zegar, więc procesor czeka w lekkim uśpieniu.
 
 ### Wykrywanie „+” i „−” naraz
 
@@ -63,7 +63,7 @@ Równy margines zakłada, że matryca leży dokładnie na środku okna. Trzeba t
 
 **Jasność.** Przygaszanie to zmiana kontrastu wyświetlacza (komenda 0x81), bez zmiany obrazu. Minutnik i sygnał zawsze mają pełną jasność.
 
-**Dokładność czasu.** `OSCCAL` zmienia częstotliwość skokami, więc dojdzie drobna poprawka programowa dodawana do licznika tyknięć. Wartość wyznaczy pomiar przez co najmniej dobę.
+**Dokładność czasu.** `OSCCAL` zmienia częstotliwość skokami, więc resztę błędu usuwa poprawka programowa `TIME_TRIM` (sekundy na dobę), która co jakiś czas dodaje lub pomija jedno tyknięcie 8 ms. Wartość wyznaczy [pomiar przez co najmniej dobę](attiny85.md#drobna-korekta-czasu-time_trim).
 
 ## Etapy
 
@@ -75,6 +75,6 @@ Każdy etap kończy się działającym firmware, symulacją i raportem rozmiaru.
 | 2. Podstawa czasu ✔ | Dźwięk na Timer1, ciągłe liczenie sekund, wykrywanie „+” i „−” naraz | Zegar nie gubi sekund podczas melodii; testy wszystkich kolejności naciśnięć |
 | 3. Zegar ✔ | Ustawianie godziny i minut, wyświetlanie, dwukropek | Scenariusze: pierwsze włączenie, zawijanie 23→0 i 59→0, ponowne ustawianie, przejście przez północ |
 | 4. Minutnik ✔ | Wejście z zegara, płynna ramka, 0:00 podczas sygnału, powroty do zegara | Pełny cykl zegar → minutnik → sygnał → zegar, godzina bez przesunięcia |
-| 5. Pobór i dokładność | Przygaszanie, gaszenie ekranu, poprawka czasu, pomiar prądu | Zmierzony prąd przy pełnej i zmniejszonej jasności oraz błąd dobowy po korekcie |
+| 5. Pobór i dokładność (kod ✔, pomiary ✗) | Przygaszanie, gaszenie ekranu, poprawka czasu, pomiar prądu | Zmierzony prąd przy pełnej i zmniejszonej jasności oraz błąd dobowy po korekcie |
 
 Etapy 1 i 2 są niezależne, etapy 3–5 idą po kolei. Do sprawdzenia na Twoim sprzęcie: położenie matrycy względem okna (etap 1), odczyty przycisków (etap 2), prąd i dokładność (etap 5).

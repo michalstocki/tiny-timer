@@ -122,11 +122,15 @@ struct Bus {
 } bus;
 
 static bool display_on = false;
+static int contrast = 0x7F;  // reset value
 static bool vertical_mode = false, page_range_ok = false;
 static uint8_t pixels[32][128];
 static int frames = 0;
 static std::string last_text;
 static int init_count = 0;
+// brightness of the screen (contrast register) from t_ms on, -1 = off
+struct Screen { double t_ms; int level; };
+static std::vector<Screen> screen_log;
 
 #if SIM_85
 #include "ocr85.h"
@@ -197,10 +201,13 @@ static void finish_xfer(void)
         for (size_t i = 2; i < b.size(); i++) {
             if (b[i] == 0xAF) { display_on = true; }
             if (b[i] == 0xAE) { display_on = false; }
+            if (b[i] == 0x81 && i + 1 < b.size()) contrast = b[++i];
             if (b[i] == 0x20 && i + 1 < b.size() && b[i + 1] == 0x01) vertical_mode = true;
             if (b[i] == 0x22 && i + 2 < b.size() && b[i + 1] == 0 && b[i + 2] == 3) page_range_ok = true;
         }
         if (b.size() > 3 && b[2] == 0xA8) init_count++;
+        int level = display_on ? contrast : -1;
+        if (screen_log.empty() || screen_log.back().level != level) screen_log.push_back({now_us / 1000, level});
     } else if (b[1] == 0x40) {
         if (b.size() != 2 + 512) {
             logev("bus", "data transaction with %zu bytes (expected 512)", b.size() - 2);
@@ -213,7 +220,11 @@ static void finish_xfer(void)
         }
         frames++;
         last_text = ocr();
+#if SIM_85
+        logev("frame", "%s", last_text.c_str());
+#else
         logev("frame", "%s%s", last_text.c_str(), display_on ? "" : " (display OFF)");
+#endif
 #if SIM_85
         evlog.back().bar = bar_pixels();
 #endif
@@ -746,6 +757,8 @@ int main(int argc, char **argv)
     struct S { const char *name; void (*fn)(void); } list[] = {
 #ifdef SIM_CALIB
         {"calib", scen_calib}
+#elif defined(TIME_TRIM)
+        {"trim", scen85_trim}
 #elif SIM_85
         SCENARIOS_85
 #else

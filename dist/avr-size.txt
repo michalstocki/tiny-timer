@@ -69,10 +69,10 @@ Toolchain: avr-gcc (Homebrew AVR GCC 9.5.0_2) 9.5.0
     ----------------
     Device: attiny85
     
-    Program:    3124 bytes (38.1% Full)
+    Program:    3394 bytes (41.4% Full)
     (.text + .data + .bootloader)
     
-    Data:         42 bytes (8.2% Full)
+    Data:         46 bytes (9.0% Full)
     (.data + .bss + .noinit)
     
     
@@ -93,7 +93,7 @@ Toolchain: avr-gcc (Homebrew AVR GCC 9.5.0_2) 9.5.0
     ----------------
     Device: attiny85
     
-    Program:    1796 bytes (21.9% Full)
+    Program:    1798 bytes (21.9% Full)
     (.text + .data + .bootloader)
     
     Data:          8 bytes (1.6% Full)
@@ -105,7 +105,7 @@ Toolchain: avr-gcc (Homebrew AVR GCC 9.5.0_2) 9.5.0
     ----------------
     Device: attiny85
     
-    Program:    1082 bytes (13.2% Full)
+    Program:    1084 bytes (13.2% Full)
     (.text + .data + .bootloader)
     
     Data:          6 bytes (1.2% Full)
@@ -117,7 +117,7 @@ Toolchain: avr-gcc (Homebrew AVR GCC 9.5.0_2) 9.5.0
     ----------------
     Device: attiny85
     
-    Program:    1662 bytes (20.3% Full)
+    Program:    1664 bytes (20.3% Full)
     (.text + .data + .bootloader)
     
     Data:         17 bytes (3.3% Full)

@@ -87,6 +87,7 @@ static const uint8_t init_cmds[] PROGMEM = {
     0x22, 0x00, 0x03, /* page range 0..3; column range stays 0..127.    */
     0xDA, OLED_COM_CFG, /* COM pins hardware configuration              */
     0xA0 | OLED_FLIP, 0xC0 | (OLED_FLIP << 3), /* segment remap, COM scan direction */
+    0x81, CONTRAST,   /* full brightness                                */
     0xAF,             /* display on                                     */
 };
 
@@ -101,6 +102,14 @@ static void cmd_stream(const uint8_t *p, uint8_t n)
 void oled_init(void)
 {
     cmd_stream(init_cmds, sizeof init_cmds);
+}
+
+void oled_contrast(uint8_t v)
+{
+    begin(0x00);
+    oled_put(0x81);
+    oled_put(v);
+    i2c_stop();
 }
 
 static const uint8_t off_cmds[] PROGMEM = {0xAE, 0x8D, 0x10};

@@ -6,8 +6,10 @@
  *   CLOCK: "+" and "-" together -> SET_HOUR
  *   READY: "+"/"-" change the time; 15 s without a press -> CLOCK
  *   COUNT: "run" -> READY (2:00); time is up -> SIGNAL -> CLOCK
+ *   "run" held for 2 s: screen off (not while setting); "run": on again
  *
- * The time of day is counted in every state. While counting down the time
+ * The time of day is counted in every state, also with the screen off. The
+ * clock is dimmed after 30 s without a press. While counting down the time
  * is rounded down to whole seconds (1:59 comes at once, 0:00 stays for the
  * last second); the frame shows the exact remaining time. */
 #include <avr/pgmspace.h>
@@ -26,9 +28,19 @@
 #define MIN_MIN 1    /* settable time, minutes                            */
 #define MAX_MIN 60
 #define READY_TICKS (15 * TICKS_PER_SEC) /* unused timer -> clock         */
+#define DIM_TICKS (30 * TICKS_PER_SEC)  /* unused clock is dimmed        */
+/* Fine correction of the time, on top of OSCCAL: seconds the device loses in
+ * 24 hours of real time (negative: it gains). */
+#ifndef TIME_TRIM
+#define TIME_TRIM 0
+#endif
+#if TIME_TRIM < -4000 || TIME_TRIM > 4000
+#error "TIME_TRIM out of range: calibrate OSCCAL first"
+#endif
 /* OSCCAL_VAL: oscillator calibration found with the calib program. */
 
 enum { SET_HOUR, SET_MIN, CLOCK, READY, COUNT, SIGNAL };
+enum { FULL, DIM, OFF };         /* screen                                 */
 
 static uint8_t state;
 static uint8_t dirty;            /* the picture has to be drawn again      */
@@ -36,6 +48,8 @@ static uint8_t hour, min, sec, sub;  /* time of day; sub = ticks           */
 static uint8_t set_h, set_m;     /* being set                              */
 static uint8_t blink;            /* ticks, 0..124: visible, then hidden    */
 static uint8_t left_m, left_s, left_sub; /* timer: time shown, ticks       */
+static uint8_t off;              /* the screen is switched off             */
+static uint16_t quiet;           /* ticks of the clock without a press     */
 static uint16_t wait;            /* ticks to the next automatic change     */
 static uint32_t total, acc;      /* timer length in ticks, frame remainder */
 
@@ -140,6 +154,11 @@ static void tick(void) /* every 8 ms */
             dirty = 1;
     }
 
+    if (state != CLOCK)
+        quiet = 0;
+    else if (quiet < DIM_TICKS)
+        quiet++;
+
     if (state <= SET_MIN) {
         if (++blink == TICKS_PER_SEC)
             blink = 0;
@@ -166,6 +185,7 @@ static void tick(void) /* every 8 ms */
                 count_second();
             } else {
                 state = SIGNAL;
+                off = 0;                /* the signal is always shown     */
                 bar_erased = BAR_STEPS;
                 note = 0;
                 next_note();
@@ -175,6 +195,25 @@ static void tick(void) /* every 8 ms */
         if (!--wait)
             next_note();
     }
+}
+
+/* One hardware tick. The correction adds or leaves out a tick now and then:
+ * a device losing D seconds a day makes 86400 - D of its own seconds in that
+ * time and has to add D to them. */
+static void trimmed_tick(void)
+{
+#if TIME_TRIM
+    static uint32_t rest;
+
+    rest += TIME_TRIM > 0 ? TIME_TRIM : -(TIME_TRIM);
+    if (rest >= 86400UL - (TIME_TRIM)) {
+        rest -= 86400UL - (TIME_TRIM);
+        if (TIME_TRIM < 0)
+            return;
+        tick();
+    }
+#endif
+    tick();
 }
 
 static uint8_t step(uint8_t e, uint8_t v, uint8_t n) /* 0..n-1, wraps */
@@ -188,8 +227,21 @@ static void button(uint8_t e)
 {
     uint8_t pm = e == B_PLUS || e == B_MINUS;
 
-    if (e == B_LONG || state == SIGNAL)
+    if (state == SIGNAL)
         return;
+    if (off) {                          /* "run" only switches it on      */
+        if (!pm)
+            off = 0;
+        return;
+    }
+    if (e == B_LONG) {
+        if (state >= CLOCK) {
+            off = 1;                    /* a running countdown goes on    */
+            if (state == READY)
+                state = CLOCK;
+        }
+        return;
+    }
     dirty = 1;
     if (state <= SET_MIN) {
         blink = 0;                      /* show the change at once        */
@@ -229,6 +281,26 @@ static void button(uint8_t e)
     }
 }
 
+/* Brings the screen to the state it should have. */
+static void update_screen(void)
+{
+    static uint8_t screen;              /* FULL after oled_init()         */
+    uint8_t want = off ? OFF : quiet == DIM_TICKS ? DIM : FULL;
+
+    if (want != screen) {
+        if (want == OFF) {
+            oled_off();
+        } else if (screen == OFF) {
+            draw();                     /* first, or the old picture shows */
+            dirty = 0;
+            oled_init();
+        } else {
+            oled_contrast(want == DIM ? DIM_CONTRAST : CONTRAST);
+        }
+        screen = want;
+    }
+}
+
 int main(void)
 {
 #ifdef OSCCAL_VAL
@@ -244,12 +316,14 @@ int main(void)
         uint8_t e, b;
 
         while (next_tick())
-            tick();
+            trimmed_tick();
         b = both;                       /* before the event: see ISR      */
         e = take_event();
+        if (b | e)
+            quiet = 0;                  /* any button: full brightness    */
         if (b) {
             both = 0;
-            if (state == CLOCK) {
+            if (state == CLOCK && !off) {
                 mute = 1;               /* until both are released        */
                 e = 0;
                 enter_set(hour, min);
@@ -258,7 +332,8 @@ int main(void)
         }
         if (e)
             button(e);
-        if (dirty) {
+        update_screen();
+        if (dirty && !off) {
             dirty = 0;
             draw();
         } else {

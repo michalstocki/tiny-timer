@@ -21,7 +21,8 @@ AVRPART ?= t85
 ISP      = $(AVRDUDE) -c stk500v1 -b 19200 -p $(AVRPART) -P $(PORT)
 
 # Optional overrides:  make OSCCAL_VAL=0x5A TEMPO=180 MELODY_HIGH=1 OLED_FLIP=0
-EXTRA  = $(foreach v,OSCCAL_VAL TONE_HZ TEMPO MELODY_HIGH OLED_ADDR OLED_FLIP OLED_COM_CFG X_SHIFT CAL_MIN,$(if $($(v)),-D$(v)=$($(v))))
+#                      TIME_TRIM=-45 DIM_CONTRAST=0x10
+EXTRA  = $(foreach v,OSCCAL_VAL TONE_HZ TEMPO MELODY_HIGH OLED_ADDR OLED_FLIP OLED_COM_CFG X_SHIFT CAL_MIN TIME_TRIM CONTRAST DIM_CONTRAST,$(if $($(v)),-D$(v)=$($(v))))
 
 OUT   = build
 # Library code shared by every program

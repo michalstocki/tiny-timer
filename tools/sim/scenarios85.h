@@ -282,21 +282,18 @@ static void scen85_ready(void)
 
 static void scen85_stop(void)
 {
-    printf("scenario: run stops the countdown (2:00), then the clock returns; long press does nothing\n");
+    printf("scenario: run stops the countdown (2:00), then the clock returns\n");
     reset_sim();
     accept_noon();
     press(2000, RUN);
     press(2500, PLUS);            // 3:00
     press(3000, RUN);             // start
     press(8000, RUN);             // stop
-    press(30000, RUN, 3000);      // long press in the clock
     run_firmware(40);
     EXPECT(7900, "2:55", "counting");
     EXPECT(8500, "2:00", "stopped");
     EXPECT(22500, "2:00", "waiting");
     EXPECT(23500, "12:00", "clock after 15 s");
-    EXPECT(39000, "12:00", "still the clock after the long press");
-    check(sleeping_pd == 0, "never in power-down: the clock would stop");
     check(notes.empty(), "no signal");
     check_frames_valid();
 }
@@ -324,8 +321,154 @@ static void scen85_hour(void)
     check_frames_valid();
 }
 
+// brightness at t: FULL_B, DIM_B or -1 (off)
+enum { FULL_B = 0x7F, DIM_B = 0x01, OFF_B = -1 };
+static int screen_at(double t_ms)
+{
+    int l = OFF_B;
+    for (auto &s : screen_log) if (s.t_ms <= t_ms) l = s.level;
+    return l;
+}
+static double screen_change(double from_ms, int level)  // first change to level
+{
+    for (auto &s : screen_log) if (s.t_ms >= from_ms && s.level == level) return s.t_ms;
+    return -1;
+}
+static int frames_between(double a, double b)
+{
+    int n = 0;
+    for (auto &f : frames_of()) if (f.first >= a && f.first <= b) n++;
+    return n;
+}
+#define SCREEN(t, want, what) check(screen_at(t) == (want), "%s (brightness %d)", what, screen_at(t))
+
+static void scen85_dim(void)
+{
+    printf("scenario: the unused clock is dimmed after 30 s, any button restores it\n");
+    reset_sim();
+    press(40000, RUN);                              // setting: never dimmed
+    press(41000, RUN);                              // clock from 41144
+    press(80000, PLUS);
+    press(115000, MINUS);
+    chord(155000, true, true, 60, 300);
+    press(158000, RUN);
+    press(159000, RUN);                             // clock from 159144
+    press(195000, RUN);                             // dimmed -> timer at once
+    press(196000, RUN);                             // countdown to 316144
+    run_firmware(355);
+    SCREEN(39900, FULL_B, "full while setting the time");
+    double d = screen_change(41000, DIM_B);
+    check(fabs(d - 41144 - 30000) < 60, "dimmed %.2f s after the last press", (d - 41144) / 1000);
+    double f = screen_change(80000, FULL_B);
+    check(f > 0 && f - 80000 < 60, "+ restores it after %.0f ms", f - 80000);
+    d = screen_change(80000, DIM_B);
+    check(fabs(d - 80000 - 30000) < 100, "dimmed again %.2f s later", (d - 80000) / 1000);
+    f = screen_change(115000, FULL_B);
+    check(f > 0 && f - 115000 < 60, "- restores it too, after %.0f ms", f - 115000);
+    SCREEN(154900, DIM_B, "dimmed before + and -");
+    check(is_blinking(155000, 158000, "__:01"), "+ and - together still open the setting");
+    SCREEN(157900, FULL_B, "at full brightness");
+    SCREEN(194900, DIM_B, "dimmed before run");
+    EXPECT(195900, "2:00", "run opens the timer at once");
+    bool full = true;
+    for (auto &s : screen_log) if (s.t_ms > 195200 && s.t_ms < 317000 && s.level != FULL_B) full = false;
+    check(full && screen_at(196000) == FULL_B, "full during the countdown and the signal");
+    d = screen_change(200000, DIM_B);
+    check(fabs(d - 316144 - 1216 - 30000) < 100, "dimmed %.2f s after the signal", (d - 316144 - 1216) / 1000);
+    check(screen_log.size() == 10, "nothing else changed the brightness (%zu changes)", screen_log.size());
+    check_frames_valid();
+}
+
+static void scen85_off(void)
+{
+    printf("scenario: run held for 2 s switches the screen off, the clock goes on\n");
+    reset_sim();
+    press(300, RUN, 3000);                          // ignored: the time is not set
+    press(5000, RUN);
+    press(6000, RUN);                               // 12:00:00 at 6144
+    press(10000, RUN, 3000);                        // off at 12 s
+    press(20000, PLUS, 3000);                       // nothing
+    chord(25000, true, true, 60, 2000);             // nothing
+    press(100000, RUN);                             // on, still the clock
+    press(105000, RUN);                             // timer 2:00
+    press(107000, RUN, 2500);                       // off from there as well
+    press(130000, RUN);
+    press(170000, RUN, 2500);                       // off from the dimmed clock
+    press(180000, RUN, 2500);                       // a long press switches it on
+    run_firmware(190);
+    SCREEN(4900, FULL_B, "no switching off while setting");
+    EXPECT(4900, "12:00", "still setting the hour");
+    double d = screen_change(9000, OFF_B);
+    check(d > 11900 && d < 12100, "off %.2f s after pressing", (d - 10000) / 1000);
+    check(frames_between(12100, 100000) == 0, "nothing is drawn while it is off (%d frames)", frames_between(12100, 100000));
+    SCREEN(99900, OFF_B, "+, - and both together do not switch it on");
+    d = screen_change(20000, FULL_B);
+    check(d > 100000 && d < 100250, "run switches it on, %.0f ms after pressing", d - 100000);
+    double fr = 0;
+    for (auto &f : frames_of()) if (!fr && f.first > 90000) fr = f.first;
+    check(fr && fr < d, "the new picture is sent before the screen lights up");
+    EXPECT(d + 1, "12:01", "with the right time");
+    EXPECT(104900, "12:01", "and does not open the timer");
+    EXPECT(106900, "2:00", "the next run does");
+    SCREEN(129000, OFF_B, "off from the timer");
+    EXPECT(131500, "12:02", "then on with the clock");
+    SCREEN(169000, DIM_B, "dimmed");
+    SCREEN(175000, OFF_B, "off from the dimmed clock");
+    SCREEN(183000, FULL_B, "on by a long press, and stays on");
+    double t3 = 0;
+    for (auto &f : frames_of()) if (!t3 && f.first > 183000 && f.second == "12:03") t3 = f.first;
+    check(fabs(t3 - 6144 - 180000) < 60, "12:03 comes %.2f s after 12:00: no time lost", (t3 - 6144) / 1000);
+    check(sleeping_pd == 0, "never in power-down: the clock would stop");
+    check_frames_valid();
+}
+
+static void scen85_off_count(void)
+{
+    printf("scenario: screen off during the countdown\n");
+    reset_sim();
+    accept_noon();
+    press(2000, RUN);
+    press(3000, RUN);                               // 2:00 from 3144
+    press(10000, RUN, 2500);                        // off, counting goes on
+    press(30000, RUN);                              // on, still counting
+    press(40000, RUN, 2500);                        // off again
+    run_firmware(160);
+    SCREEN(29000, OFF_B, "off");
+    SCREEN(31000, FULL_B, "on");
+    EXPECT(31500, "1:31", "the countdown went on");
+    SCREEN(122000, OFF_B, "off again");
+    check(screen_at(123300) == FULL_B, "the signal switches the screen on");
+    EXPECT(123700, "0:00", "during the signal");
+    check_melody(3144 + 120000);
+    EXPECT(126000, "12:02", "then the clock");
+    SCREEN(150000, FULL_B, "at full brightness");
+    SCREEN(155500, DIM_B, "dimmed after 30 s");
+    check_frames_valid();
+}
+
+#ifdef TIME_TRIM
+// One day on an ideal oscillator: a device corrected for losing TIME_TRIM
+// seconds a day has to be ahead by 86400 / (86400 - TIME_TRIM).
+static void scen85_trim(void)
+{
+    printf("scenario: one day with TIME_TRIM=%d\n", TIME_TRIM);
+    reset_sim();
+    accept_noon();
+    press(2000, RUN, 2500);                         // screen off: a faster run
+    double t_day = T_NOON + (86400.0 - TIME_TRIM) * 1000;  // 12:00 again
+    press(t_day - 20000, RUN);
+    run_firmware(t_day / 1000 + 30);
+    double t = 0;
+    for (auto &f : frames_of()) if (!t && f.first > t_day - 15000 && f.second == "12:00") t = f.first;
+    check(steady_at(t_day - 5000) == "11:59", "11:59 before (got %s)", steady_at(t_day - 5000).c_str());
+    check(t && fabs(t - t_day) < 60, "24 h of the clock take %.2f s, expected %d", (t - T_NOON) / 1000, 86400 - TIME_TRIM);
+    check_frames_valid();
+}
+#endif
+
 #define SCENARIOS_85 \
     {"first_set", scen85_first_set}, {"wrap", scen85_wrap}, {"clock", scen85_clock}, \
     {"chord0", scen85_chord0}, {"chord1", scen85_chord1}, {"chord2", scen85_chord2}, {"chord3", scen85_chord3}, \
     {"chord_short", scen85_chord_short}, {"reset_time", scen85_reset_time}, {"cycle", scen85_cycle}, \
-    {"ready", scen85_ready}, {"stop", scen85_stop}, {"hour", scen85_hour}
+    {"ready", scen85_ready}, {"stop", scen85_stop}, {"hour", scen85_hour}, \
+    {"dim", scen85_dim}, {"off", scen85_off}, {"off_count", scen85_off_count}
