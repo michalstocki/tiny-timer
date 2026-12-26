@@ -23,3 +23,4 @@
 #define OCR1A R.OCR1A
 #define OCR1C R.OCR1C
 #define TCNT1 R.TCNT1
+#define GPIOR0 R.GPIOR0

@@ -5,7 +5,7 @@
  *   cc -Ifirmware/attiny85/src -o host_render tools/host_render.c \
  *      firmware/attiny85/src/render.c && ./host_render 0 2 0 0
  *
- * Arguments: m10 m1 s10 s1 [bar_erased] [hidden]  (the last two: attiny85) */
+ * Arguments: m10 m1 s10 s1 [bar_erased]  (the last one: attiny85) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,7 +24,7 @@ void oled_put(uint8_t b)
 int main(int argc, char **argv)
 {
     if (argc < 5) {
-        fprintf(stderr, "usage: %s m10 m1 s10 s1 [bar_erased [hidden]]\n", argv[0]);
+        fprintf(stderr, "usage: %s m10 m1 s10 s1 [bar_erased]\n", argv[0]);
         return 2;
     }
     for (int i = 0; i < 5; i++)
@@ -36,7 +36,6 @@ int main(int argc, char **argv)
     txt[4] = atoi(argv[4]);
 #ifdef BAR_STEPS
     bar_erased = argc > 5 ? atoi(argv[5]) : 0;
-    hidden = argc > 6 ? atoi(argv[6]) : 0;
 #endif
     render_frame();
     if (n != 512) {

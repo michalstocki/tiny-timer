@@ -70,17 +70,16 @@ def glyph(ch):
             if min(math.hypot(px - x - .5, py - y - .5) for px, py in pts) <= PEN}
 
 
-def text_pixels(txt, colon=True, hide=()):
+def text_pixels(txt):
     cells = [3 if c == ":" else GW for c in txt]
     x = (W - sum(cells) - 3 * (len(txt) - 1)) // 2
     out = set()
-    for i, c in enumerate(txt):
+    for c, w in zip(txt, cells):
         if c == ":":
-            if colon:
-                out |= {(x + a, y + b + 5) for a in range(3) for b in range(3) for y in (5, 13)}
-        elif i not in hide:
+            out |= {(x + a, y + b + 5) for a in range(3) for b in range(3) for y in (5, 13)}
+        else:
             out |= {(x + a, b + 5) for a, b in glyph(c)}
-        x += cells[i] + 3
+        x += w + 3
     return out
 
 
@@ -106,23 +105,20 @@ def lit_frame(erased):
 def main():
     frame = frame_pixels()
     screens = [
-        ("Zegar (dwukropek miga co sekundę)", text_pixels("12:34"), None),
-        ("Ustawianie: miga godzina", text_pixels("12:34", hide=(0, 1)), None),
         ("Minutnik gotowy, pełna ramka", text_pixels("2:00"), 1.0),
         ("Odliczanie, zostało 1:18 z 2:00", text_pixels("1:18"), 78 / 120),
         ("Odliczanie, zostało 9:56 z 60:00", text_pixels("9:56"), 596 / 3600),
         ("Sygnał: 0:00, ramka pusta", text_pixels("0:00"), 0.0),
     ]
     z, cw, ch = 14, 25.6 * 14 + 40, 10.6 * 14 + 50     # px per mm
-    o = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %g %g" font-family="Helvetica,Arial,sans-serif" font-size="14">' % (2 * cw, 3 * ch + 10),
+    o = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %g %g" font-family="Helvetica,Arial,sans-serif" font-size="14">' % (2 * cw, 2 * ch + 10),
          '<rect width="100%" height="100%" fill="#e9e7e2"/>']
     for k, (label, text, left) in enumerate(screens):
         x0, y0 = 20 + (k % 2) * cw, 30 + (k // 2) * ch
         o.append('<text x="%g" y="%g" fill="#333">%s</text>' % (x0, y0 - 8, label))
         o.append('<rect x="%g" y="%g" width="%g" height="%g" rx="%g" fill="#0b0d12"/>' % (x0, y0, WIN_W * z, WIN_H * z, WIN_H * z / 2))
         px = set(text)
-        if left is not None:
-            px |= lit_frame(round(BAR_STEPS * (1 - left)))
+        px |= lit_frame(round(BAR_STEPS * (1 - left)))
         ax, ay, s = x0 + (WIN_W - W * PITCH) / 2 * z, y0 + (WIN_H - H * PITCH) / 2 * z, PITCH * z
         o.append('<path fill="#d9f1ff" d="%s"/>' % "".join("M%.2f %.2fh%.2fv%.2fh-%.2fz" % (ax + x * s, ay + y * s, s * .92, s * .92, s * .92) for x, y in sorted(px)))
     o.append("</svg>")

@@ -17,8 +17,8 @@ def build(out, *flags):
     subprocess.run(cmd, env=env, check=True)
 
 
-def picture(exe, digits, erased, hidden):
-    out = subprocess.run([exe, *map(str, digits), str(erased), str(hidden)], env=dict(os.environ, PGM="1"),
+def picture(exe, digits, erased):
+    out = subprocess.run([exe, *map(str, digits), str(erased)], env=dict(os.environ, PGM="1"),
                          capture_output=True, text=True, check=True).stdout.splitlines()[2:]
     return {(x, y) for y, row in enumerate(out) for x, v in enumerate(row) if v == "1"}
 
@@ -31,19 +31,16 @@ def main():
             exe = "%s/r%d" % (d, shift)
             build(exe, "-DX_SHIFT=%d" % shift)
 
-            def check(text, erased=ui.BAR_STEPS, hidden=0):
+            def check(text, erased=ui.BAR_STEPS):
                 nonlocal n
                 digits = [int(c) for c in text.rjust(5, "0") if c != ":"]
-                skip = len(text) == 4
-                want = ui.text_pixels(text, not hidden & 4, [i - skip for i in range(5) if hidden >> i & 1])
-                want = {(x + shift, y) for x, y in want | ui.lit_frame(erased)}
-                got = picture(exe, digits, erased, hidden)
-                assert got == want, "%s erased=%d hidden=%d shift=%d: %d pixels differ" % (
-                    text, erased, hidden, shift, len(got ^ want))
+                want = {(x + shift, y) for x, y in ui.text_pixels(text) | ui.lit_frame(erased)}
+                got = picture(exe, digits, erased)
+                assert got == want, "%s erased=%d shift=%d: %d pixels differ" % (
+                    text, erased, shift, len(got ^ want))
                 n += 1
             for t in ("12:34", "20:56", "17:89", "0:00", "9:05", "60:00"):
-                for h in (0, 0x03, 0x04, 0x18):
-                    check(t, hidden=h)
+                check(t)
             for e in range(0, 801, 1 if shift == 0 else 50):
                 check("2:00", e)
     full = ui.lit_frame(0)

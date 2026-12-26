@@ -122,15 +122,11 @@ struct Bus {
 } bus;
 
 static bool display_on = false;
-static int contrast = 0x7F;  // reset value
 static bool vertical_mode = false, page_range_ok = false;
 static uint8_t pixels[32][128];
 static int frames = 0;
 static std::string last_text;
 static int init_count = 0;
-// brightness of the screen (contrast register) from t_ms on, -1 = off
-struct Screen { double t_ms; int level; };
-static std::vector<Screen> screen_log;
 
 #if SIM_85
 #include "ocr85.h"
@@ -201,13 +197,10 @@ static void finish_xfer(void)
         for (size_t i = 2; i < b.size(); i++) {
             if (b[i] == 0xAF) { display_on = true; }
             if (b[i] == 0xAE) { display_on = false; }
-            if (b[i] == 0x81 && i + 1 < b.size()) contrast = b[++i];
             if (b[i] == 0x20 && i + 1 < b.size() && b[i + 1] == 0x01) vertical_mode = true;
             if (b[i] == 0x22 && i + 2 < b.size() && b[i + 1] == 0 && b[i + 2] == 3) page_range_ok = true;
         }
         if (b.size() > 3 && b[2] == 0xA8) init_count++;
-        int level = display_on ? contrast : -1;
-        if (screen_log.empty() || screen_log.back().level != level) screen_log.push_back({now_us / 1000, level});
     } else if (b[1] == 0x40) {
         if (b.size() != 2 + 512) {
             logev("bus", "data transaction with %zu bytes (expected 512)", b.size() - 2);
@@ -220,11 +213,7 @@ static void finish_xfer(void)
         }
         frames++;
         last_text = ocr();
-#if SIM_85
-        logev("frame", "%s", last_text.c_str());
-#else
         logev("frame", "%s%s", last_text.c_str(), display_on ? "" : " (display OFF)");
-#endif
 #if SIM_85
         evlog.back().bar = bar_pixels();
 #endif
@@ -318,6 +307,45 @@ static void tone_check(void)
     }
 }
 
+#if SIM_85 && !defined(SIM_CALIB)
+// ATtiny85: Timer1 as 8 bit PWM, one sample every 2 overflows (512 cycles).
+extern "C" void __vector_synth(void);
+#define SAMPLE_US (512e6 / F_CPU)
+struct Signal { double t_ms, end_ms; std::vector<uint8_t> pcm; };
+static std::vector<Signal> signals;
+static double next_sample_us = 1e30;
+
+static void sample_check(void)
+{
+    bool on = (TIMSK0.v & (1 << TOIE1)) &&
+              TCCR1.v == ((1 << PWM1A) | (1 << COM1A1) | (1 << CS10)) && OCR1C.v == 255 && (DDRB.v & (1 << PB1));
+    if (on && next_sample_us > 1e29) {
+        next_sample_us = now_us + SAMPLE_US;
+        signals.push_back({now_us / 1000, 0, {}});
+    } else if (!on && next_sample_us < 1e29) {
+        next_sample_us = 1e30;
+        signals.back().end_ms = now_us / 1000;
+    }
+}
+static void run_samples(double until)
+{
+    while (next_sample_us <= until) {
+        now_us = next_sample_us;
+        next_sample_us += SAMPLE_US;
+        uint8_t i = R.SREG_I.v;
+        R.SREG_I.v = 0;
+        in_isr++;
+        __vector_synth();
+        in_isr--;
+        R.SREG_I.v = i;
+        signals.back().pcm.push_back(OCR1A.v);
+    }
+}
+#else
+static void sample_check(void) {}
+static void run_samples(double) {}
+#endif
+
 static void deliver(void)
 {
     if (tick_pending && R.SREG_I.v && (TIMSK0.v & (1 << OCIE0A))) {
@@ -338,11 +366,13 @@ static void advance(double us)
         throw SimDone();
     }
     while (next_tick_us <= target) {
+        run_samples(next_tick_us);
         now_us = next_tick_us;
         next_tick_us += tick_period_us;
         if (TIMSK0.v & (1 << OCIE0A)) tick_pending = true;
         deliver();
     }
+    run_samples(target);
     now_us = target;
     deliver();
 }
@@ -379,9 +409,7 @@ extern "C" void sim_sleep(void)
                 logev("wake", "pin change on PB3 (level %d)", level);
                 // the oscillator restarts; ticks resume from now
                 if (timer_running()) next_tick_us = now_us + tick_period_us;
-#if !SIM_85  // the ATtiny85 version never powers down
                 PCINT0_vect();
-#endif
                 return;
             }
         }
@@ -396,8 +424,8 @@ static void wr_tccr0a(uint8_t, uint8_t) { timer_reconfig(false); tone_check(); }
 static void wr_tccr0b(uint8_t o, uint8_t n) { timer_reconfig(o != n); tone_check(); }
 static void wr_ocr0a(uint8_t, uint8_t) { timer_reconfig(false); tone_check(); }
 static void wr_tcnt0(uint8_t, uint8_t) { timer_reconfig(true); }
-static void wr_timsk0(uint8_t, uint8_t) {}
-static void wr_timer1(uint8_t, uint8_t) { tone_check(); }
+static void wr_timsk0(uint8_t, uint8_t) { sample_check(); }
+static void wr_timer1(uint8_t, uint8_t) { tone_check(); sample_check(); }
 
 #include <avr/regs_undef.h>
 static void init_regs(void)
@@ -490,7 +518,9 @@ static void common_checks(void)
     check(bad == 0, "no malformed I2C transactions (%d)", bad);
 }
 
-#if SIM_85
+#if SIM_85 && defined(SIM_CALIB)
+// the calibration program has its own scenario below
+#elif SIM_85
 #include "scenarios85.h"
 #else
 // --- 1. power-on, +/- ------------------------------------------------------
@@ -757,8 +787,6 @@ int main(int argc, char **argv)
     struct S { const char *name; void (*fn)(void); } list[] = {
 #ifdef SIM_CALIB
         {"calib", scen_calib}
-#elif defined(TIME_TRIM)
-        {"trim", scen85_trim}
 #elif SIM_85
         SCENARIOS_85
 #else

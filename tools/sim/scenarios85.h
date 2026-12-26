@@ -1,229 +1,111 @@
-// Scenarios for the ATtiny85 version: clock, setting, timer.
+// Scenarios for the ATtiny85 version.
 
-static void level(double t_ms, int adc, int run = 1) { script.push_back({t_ms * 1000, run, adc}); }
-enum { ADC_PLUS = 0, ADC_MINUS = 128, ADC_NONE = 255 };
-
-// power-on 12:00 accepted with two presses; the clock runs from about 700 ms
-static void accept_noon(void)
-{
-    press(300, RUN);
-    press(600, RUN);
+// The melody as the firmware got it, to know what to expect.
+namespace patch {
+struct synth_note { uint16_t inc1, inc2, len, gate; };
+#include "synth_patch.h"
 }
-static const double T_NOON = 600 + 120 + 24;  // release + debounce
-
-// shown at t, whatever the colon or a blinking group does at that moment
-static std::string steady_at(double t_ms)
+static const double BLOCK_MS = 16 * SAMPLE_US / 1000;
+static double melody_ms(void)
 {
-    std::string best = "(none)";
-    for (auto &f : frames_of())
-        if (f.first <= t_ms && f.second.find('_') == std::string::npos) best = f.second;
-    return best;
+    double ms = 0;
+    for (auto &n : patch::synth_notes) ms += n.len * BLOCK_MS;
+    return ms;
 }
-static bool is_blinking(double from_ms, double to_ms, const char *hidden_text)
-{
-    for (auto &f : frames_of())
-        if (f.first >= from_ms && f.first <= to_ms && f.second == hidden_text) return true;
-    return false;
-}
-#define EXPECT(t, want, what) check(steady_at(t) == (want), "%s: %s (got %s)", what, want, steady_at(t).c_str())
 
 static void check_frames_valid(void)
 {
     int bad = 0;
     for (auto &f : frames_of())
-        if (f.second == "?") bad++;
-    check(bad == 0, "every frame decodes to a valid text (%d bad)", bad);
+        if (f.second == "?" || f.second.find("OFF") != std::string::npos) bad++;
+    check(bad == 0, "every frame decodes to a valid time, drawn with the display on (%d bad)", bad);
     common_checks();
 }
+#define EXPECT(t, want, what) check(text_at(t) == (want), "%s: %s (got %s)", what, want, text_at(t).c_str())
 
-static void scen85_first_set(void)
+static int bar_at(double t_ms)
 {
-    printf("scenario: power-on asks for the time: hour, then minutes\n");
-    reset_sim();
-    press(2000, MINUS);           // 11
-    press(2500, MINUS);           // 10
-    press(3000, PLUS);            // 11
-    press(5000, RUN);             // -> minutes
-    press(7000, PLUS);            // 01
-    press(7500, PLUS);            // 02
-    press(9000, RUN);             // confirm: 11:02:00
-    run_firmware(75);
-    auto fr = frames_of();
-    check(!fr.empty() && fr[0].second == "12:00" && fr[0].first < 1000, "first frame is 12:00 within 1 s (%s)", fr.empty() ? "" : fr[0].second.c_str());
-    check(is_blinking(0, 2000, "__:00"), "the hour blinks");
-    check(!is_blinking(0, 5000, "12:__") && !is_blinking(0, 5000, "11:__"), "the minutes do not blink yet");
-    EXPECT(4900, "11:00", "- - +");
-    check(is_blinking(5200, 7000, "11:__"), "after run the minutes blink");
-    check(!is_blinking(5200, 9000, "__:00"), "and the hour does not");
-    EXPECT(8900, "11:02", "+ +");
-    // blink period: 1 s
-    double a = 0, b = 0;
-    for (auto &f : fr)
-        if (f.second == "__:00") { if (!a) a = f.first; else if (!b) b = f.first; }
-    check(fabs(b - a - 1000) < 60, "blinking period %.0f ms", b - a);
-    // confirmed at t0: the minute changes 60 s later
-    double t0 = 9000 + 120 + 24, t1 = 0;
-    for (auto &f : fr)
-        if (!t1 && f.second == "11:03") t1 = f.first;
-    check(fabs(t1 - t0 - 60000) < 60, "seconds start at 0 when confirmed: 11:03 after %.2f s", (t1 - t0) / 1000);
-    check_frames_valid();
+    int bar = -1;
+    for (auto &e : evlog) if (e.kind == "frame" && e.t / 1000 <= t_ms) bar = e.bar;
+    return bar;
 }
 
-static void scen85_wrap(void)
+// strength of one frequency in a piece of the sound
+static double level_of(const std::vector<uint8_t> &p, size_t from, size_t n, double hz)
 {
-    printf("scenario: setting wraps around, holding repeats\n");
-    reset_sim();
-    double t = 300;
-    for (int i = 0; i < 12; i++, t += 120) press(t, PLUS, 60);   // 12 -> 0
-    double t_h0 = t;
-    press(t + 500, MINUS);                                       // 23
-    press(t + 1500, RUN);
-    press(t + 2500, MINUS);                                      // 59
-    press(t + 3500, PLUS);                                       // 00
-    press(t + 4500, PLUS, 1500);                                 // repeats
-    run_firmware(t / 1000 + 8);
-    EXPECT(t_h0 + 400, "0:00", "23 -> 0");
-    EXPECT(t_h0 + 1400, "23:00", "0 -> 23");
-    EXPECT(t_h0 + 3400, "23:59", "minutes 0 -> 59");
-    EXPECT(t_h0 + 4400, "23:00", "minutes 59 -> 0, the hour stays");
-    int m = atoi(steady_at(t_h0 + 7500).c_str() + 3);
-    check(m >= 11 && m <= 15, "holding + for 1.5 s makes %d steps", m);
-    check_frames_valid();
-}
-
-static void scen85_clock(void)
-{
-    printf("scenario: clock, colon on for 1 s and off for 1 s, midnight\n");
-    reset_sim();
-    press(300, PLUS, 60);
-    double t = 500;
-    for (int i = 0; i < 10; i++, t += 120) press(t, PLUS, 60);   // 13 -> 23
-    press(t, RUN, 60);
-    press(t + 200, MINUS, 60);                                   // 59
-    press(t + 400, RUN, 60);                                     // 23:59:00
-    double t0 = t + 460 + 24;
-    press(t0 + 5000, PLUS);                                      // alone: nothing
-    press(t0 + 7000, MINUS);
-    run_firmware(t0 / 1000 + 130);
-    int bad = 0, n = 0;
-    for (auto &f : frames_of()) {
-        if (f.first < t0 + 20) continue;
-        int s = (int)floor((f.first - t0 - 20) / 1000 + 0.05);   // seconds since confirmed
-        int mins = (23 * 60 + 59 + s / 60) % 1440;
-        char w[16];
-        snprintf(w, sizeof w, "%d%c%02d", mins / 60, s % 2 ? '_' : ':', mins % 60);
-        n++;
-        if (f.second != w && bad++ < 5) printf("    %.0f ms: %s, expected %s\n", f.first, f.second.c_str(), w);
+    double re = 0, im = 0, mean = 0;
+    for (size_t i = 0; i < n; i++) mean += p[from + i] / (double)n;
+    for (size_t i = 0; i < n; i++) {
+        double a = 2 * M_PI * hz * i * SAMPLE_US / 1e6, w = 0.5 - 0.5 * cos(2 * M_PI * i / n);
+        re += (p[from + i] - mean) * w * cos(a);
+        im += (p[from + i] - mean) * w * sin(a);
     }
-    check(n >= 128 && n <= 132, "one frame per second (%d in 130 s), + and - alone do nothing", n);
-    check(bad == 0, "23:59 -> 0:00 -> 0:01 with the blinking colon (%d wrong)", bad);
-    int bar = 0;
-    for (auto &e : evlog) if (e.kind == "frame" && e.bar) bar++;
-    check(bar == 0, "no progress frame in the clock");
-    check_frames_valid();
-}
-
-// "+" and "-" together, in every order of pressing and releasing
-static void chord(double t, bool minus_first, bool minus_last, double gap, double hold)
-{
-    level(t, minus_first ? ADC_MINUS : ADC_PLUS);
-    level(t + gap, ADC_PLUS);                       // both
-    level(t + gap + hold, minus_last ? ADC_MINUS : ADC_PLUS);
-    level(t + 2 * gap + hold, ADC_NONE);
-}
-static void scen85_chord(int order)
-{
-    bool mf = order & 1, ml = order & 2;
-    printf("scenario: + and - together: %s first, %s released last\n", mf ? "-" : "+", ml ? "-" : "+");
-    reset_sim();
-    accept_noon();
-    double t = 3000, hold = 2500;
-    chord(t, mf, ml, 60, hold);
-    press(8000, PLUS);            // 13
-    press(9000, RUN);
-    press(10000, RUN);
-    run_firmware(14);
-    double seen = 0;
-    for (auto &f : frames_of())
-        if (!seen && f.first > t && f.second == "__:00") seen = f.first;
-    double limit = mf ? 700 : 2200;                 // "+" first: recognised by the 1.5 s hold
-    check(seen && seen - t < limit, "the hour starts blinking after %.0f ms (limit %.0f)", seen - t, limit);
-    EXPECT(7900, "12:00", "starts from the current time, the held buttons change nothing");
-    EXPECT(8900, "13:00", "the next + works");
-    EXPECT(13900, "13:00", "confirmed");
-    check_frames_valid();
-}
-static void scen85_chord0(void) { scen85_chord(0); }
-static void scen85_chord1(void) { scen85_chord(1); }
-static void scen85_chord2(void) { scen85_chord(2); }
-static void scen85_chord3(void) { scen85_chord(3); }
-
-static void scen85_chord_short(void)
-{
-    printf("scenario: short + and - together; no false alarms\n");
-    reset_sim();
-    accept_noon();
-    press(2000, PLUS, 1000);                        // alone, below 1.5 s
-    press(4000, MINUS, 4000);                       // alone, long
-    press(9000, PLUS, 100);                         // one after the other, released in between
-    press(9200, MINUS, 100);
-    chord(12000, true, false, 30, 100);             // "-" 30 ms before "+"
-    run_firmware(15);
-    check(!is_blinking(1000, 12000, "__:00"), "single presses do not open the setting");
-    check(is_blinking(12000, 15000, "__:00"), "a 0.16 s press of both does");
-    check_frames_valid();
-}
-
-static void scen85_reset_time(void)
-{
-    printf("scenario: setting keeps the current time and does not stop the clock\n");
-    reset_sim();
-    accept_noon();
-    chord(63000, true, true, 60, 200);              // at 12:01
-    press(66000, RUN);
-    press(67000, PLUS);
-    press(68000, RUN);                              // 12:02:00
-    run_firmware(130);
-    check(is_blinking(63000, 66000, "__:01"), "the blinking hour comes with the current minutes 12:01");
-    double t1 = 0;
-    for (auto &f : frames_of()) if (!t1 && f.second == "12:03") t1 = f.first;
-    check(fabs(t1 - 68144 - 60000) < 60, "12:03 comes %.2f s after confirming 12:02", (t1 - 68144) / 1000);
-    check_frames_valid();
+    return sqrt(re * re + im * im) / n;
 }
 
 static void check_melody(double t_expected)
 {
-    static const struct { const char *name; double hz, ms; } want[5] = {
-        {"C5", 523.25, 152}, {"G4", 392.00, 152}, {"C4", 261.63, 152}, {"G4", 392.00, 152}, {"C5", 523.25, 608}};
-    check(notes.size() == 5, "the signal has 5 notes (%zu)", notes.size());
-    for (size_t k = 0; k < notes.size() && k < 5; k++) {
-        double cents = 1200 * log2(notes[k].hz / want[k].hz);
-        check(fabs(cents) < 10 && fabs(notes[k].ms - want[k].ms) < 20, "note %zu: %s %.1f Hz (%+.1f cents), %.0f ms",
-              k + 1, want[k].name, notes[k].hz, cents, notes[k].ms);
+    check(signals.size() == 1, "one signal (%zu)", signals.size());
+    if (signals.empty()) return;
+    auto &g = signals[0];
+    check(fabs(g.t_ms - t_expected) < 25, "it starts %.0f ms from the exact moment", g.t_ms - t_expected);
+    check(fabs(g.end_ms - g.t_ms - melody_ms()) < 5, "it lasts %.0f ms, as in synth_patch.h", g.end_ms - g.t_ms);
+    size_t from = 0;
+    int k = 0;
+    for (auto &n : patch::synth_notes) {
+        size_t len = n.len * 16;
+        k++;
+        if (n.gate && from + len <= g.pcm.size()) {
+            double hz = n.inc1 * 1e6 / SAMPLE_US / 65536, on = level_of(g.pcm, from, 2000, hz), other = 0;
+            for (auto &o : patch::synth_notes)
+                if (o.gate && o.inc1 != n.inc1)
+                    other = fmax(other, level_of(g.pcm, from, 2000, o.inc1 * 1e6 / SAMPLE_US / 65536));
+            check(on > 3 * other && on > 5, "note %d: %.1f Hz (level %.0f, the other notes' at most %.1f)", k, hz, on, other);
+        }
+        from += len;
     }
-    if (!notes.empty())
-        check(fabs(notes[0].t_ms - t_expected) < 25, "it starts %.0f ms from the exact moment", notes[0].t_ms - t_expected);
+    check(!(PORTB.v & (1 << PB1)) && TCCR1.v == 0, "afterwards the speaker pin is low, Timer1 stopped");
+}
+
+static void scen85_setting(void)
+{
+    printf("scenario: power-on, setting the time 1:00 .. 60:00\n");
+    reset_sim();
+    press(1000, PLUS);
+    press(2000, MINUS);
+    press(3000, MINUS);
+    press(4000, MINUS);           // stops at 1:00
+    press(5000, PLUS, 7000);      // up to 60:00
+    press(13000, MINUS, 7000);    // down to 1:00
+    run_firmware(22);
+    auto fr = frames_of();
+    check(!fr.empty() && fr[0].second == "2:00" && fr[0].first < 1000, "first frame is 2:00 after %.0f ms", fr.empty() ? 0 : fr[0].first);
+    check(bar_at(900) == 540, "with the complete frame (%d px)", bar_at(900));
+    EXPECT(1900, "3:00", "+");
+    EXPECT(2900, "2:00", "-");
+    EXPECT(4900, "1:00", "- stops at 1:00");
+    EXPECT(12500, "60:00", "holding + stops at 60:00");
+    EXPECT(21000, "1:00", "holding - stops at 1:00");
+    check(signals.empty(), "no signal");
+    check_frames_valid();
 }
 
 static void scen85_cycle(void)
 {
-    printf("scenario: clock -> timer 2:00 -> countdown -> signal -> clock\n");
+    printf("scenario: 2:00 -> countdown -> signal -> 2:00\n");
     reset_sim();
-    accept_noon();
-    press(3000, RUN);                               // clock -> 2:00
     press(5000, RUN);                               // start
     press(20000, PLUS, 2000);                       // ignored
     press(30000, MINUS);
     double t0 = 5144;
-    run_firmware(190);
-    EXPECT(4900, "2:00", "run opens the timer");
+    run_firmware(130);
     int n = 0, bad = 0, badbar = 0, redraws = 0, prev = 541;
     double maxgap = 0, last_t = 0, max_err = 0;
     bool full = false;
     for (auto &e : evlog) {
         if (e.kind != "frame") continue;
         double t = e.t / 1000;
-        if (t > 3144 && t < 5100 && e.bar == 540) full = true;
+        if (t < 5100 && e.bar == 540) full = true;
         if (t < t0 || t >= t0 + 120000 - 5) continue;
         int left = 119 - (int)((t - t0 - 20) / 1000 + 0.03);
         char w[16];
@@ -244,57 +126,38 @@ static void scen85_cycle(void)
     check(redraws > 250 && maxgap < 1000, "it moves in %d steps, at most %.2f s apart", redraws, maxgap / 1000);
     check_melody(t0 + 120000);
     bool zero_ok = false, zero_bad = false;
-    double t_clock = 0;
+    double t_ready = 0, t_end = signals.empty() ? 0 : signals[0].end_ms;
     for (auto &e : evlog) {
         double t = e.t / 1000;
         if (e.kind != "frame" || t < t0 + 120000 + 5) continue;
-        if (!t_clock && e.text == "0:00") { zero_ok = true; if (e.bar) zero_bad = true; }
-        else if (!t_clock) t_clock = t;
+        if (!t_ready && e.text == "0:00") { zero_ok = true; if (e.bar) zero_bad = true; }
+        else if (!t_ready) t_ready = t;
     }
     check(zero_ok && !zero_bad, "0:00 with an empty frame during the signal");
-    check(fabs(t_clock - t0 - 120000 - 1216) < 60, "then the clock returns after %.2f s", (t_clock - t0 - 120000) / 1000);
-    // the clock was set to 12:00:00 at T_NOON: 12:03 is due 180 s later
-    double t3 = 0;
-    for (auto &f : frames_of()) if (!t3 && f.second == "12:03") t3 = f.first;
-    check(fabs(t3 - T_NOON - 180000) < 60, "the clock lost nothing meanwhile: 12:03 after %.2f s", (t3 - T_NOON) / 1000);
-    check_frames_valid();
-}
-
-static void scen85_ready(void)
-{
-    printf("scenario: setting the timer 1:00 .. 60:00, back to the clock after 15 s\n");
-    reset_sim();
-    accept_noon();
-    press(2000, RUN);
-    press(3000, PLUS);            // 3:00
-    press(4000, MINUS, 1500);     // down to 1:00
-    press(7000, PLUS, 6500);      // up to 60:00
-    run_firmware(35);
-    EXPECT(3900, "3:00", "+");
-    EXPECT(6900, "1:00", "- stops at 1:00");
-    EXPECT(13400, "60:00", "+ stops at 60:00");
-    double back = 0;
-    for (auto &f : frames_of()) if (!back && f.first > 14000 && f.second.substr(0, 2) == "12") back = f.first;
-    check(back > 13500 + 14900 && back < 13500 + 15200, "the clock returns %.2f s after the last press", (back - 13500) / 1000);
-    check(notes.empty(), "no signal");
+    check(t_ready > t_end && t_ready < t_end + 60, "then 2:00, %.0f ms after the signal", t_ready - t_end);
+    EXPECT(129000, "2:00", "and it waits");
+    check(bar_at(129000) == 540, "with the complete frame");
     check_frames_valid();
 }
 
 static void scen85_stop(void)
 {
-    printf("scenario: run stops the countdown (2:00), then the clock returns\n");
+    printf("scenario: run stops the countdown (2:00), buttons do nothing during the signal\n");
     reset_sim();
-    accept_noon();
+    press(1000, PLUS);            // 3:00
     press(2000, RUN);
-    press(2500, PLUS);            // 3:00
-    press(3000, RUN);             // start
-    press(8000, RUN);             // stop
-    run_firmware(40);
-    EXPECT(7900, "2:55", "counting");
-    EXPECT(8500, "2:00", "stopped");
-    EXPECT(22500, "2:00", "waiting");
-    EXPECT(23500, "12:00", "clock after 15 s");
-    check(notes.empty(), "no signal");
+    press(7000, RUN);             // stop
+    press(9000, MINUS);           // 1:00
+    press(10000, RUN);            // signal at 70144
+    press(70400, RUN);
+    press(70900, PLUS);
+    run_firmware(80);
+    EXPECT(6900, "2:55", "counting");
+    EXPECT(8900, "2:00", "stopped");
+    check(bar_at(8900) == 540, "with the complete frame");
+    EXPECT(71500, "0:00", "during the signal");
+    EXPECT(79000, "2:00", "after the signal, not started and not changed");
+    check_melody(70144);
     check_frames_valid();
 }
 
@@ -302,8 +165,6 @@ static void scen85_hour(void)
 {
     printf("scenario: 60:00 countdown\n");
     reset_sim();
-    accept_noon();
-    press(2000, RUN);
     press(3000, PLUS, 6500);
     press(10000, RUN);
     run_firmware(3700);
@@ -317,158 +178,91 @@ static void scen85_hour(void)
     EXPECT(11000, "59:59", "60:00 starts with 59:59");
     check(up == 0 && prev <= 4, "the frame shrinks to %d px just before the end", prev);
     check_melody(t0 + 3600000);
-    check(steady_at(3690000).substr(0, 3) == "13:", "clock 13:.. afterwards (got %s)", steady_at(3690000).c_str());
+    EXPECT(3690000, "2:00", "afterwards");
     check_frames_valid();
 }
 
-// brightness at t: FULL_B, DIM_B or -1 (off)
-enum { FULL_B = 0x7F, DIM_B = 0x01, OFF_B = -1 };
-static int screen_at(double t_ms)
+static double event_ms(const char *kind, double from_ms = 0)
 {
-    int l = OFF_B;
-    for (auto &s : screen_log) if (s.t_ms <= t_ms) l = s.level;
-    return l;
-}
-static double screen_change(double from_ms, int level)  // first change to level
-{
-    for (auto &s : screen_log) if (s.t_ms >= from_ms && s.level == level) return s.t_ms;
+    for (auto &e : evlog) if (e.kind == kind && e.t / 1000 >= from_ms) return e.t / 1000;
     return -1;
 }
-static int frames_between(double a, double b)
+static void check_asleep(void)
 {
-    int n = 0;
-    for (auto &f : frames_of()) if (f.first >= a && f.first <= b) n++;
-    return n;
+    for (auto &e : evlog)
+        if (e.kind == "sleep")
+            check(e.text.find("ADCSRA=0x00 TIMSK0=0x00 display_on=0 PCMSK=0x08 GIMSK=0x20") != std::string::npos && TCCR1.v == 0,
+                  "asleep: screen, ADC and timers off, only run can wake it (%s)", e.text.c_str());
+    bool off = false;
+    for (auto &e : evlog) if (e.kind == "cmd" && e.text.find("AE 8D 10") != std::string::npos) off = true;
+    check(off, "display and its charge pump switched off");
 }
-#define SCREEN(t, want, what) check(screen_at(t) == (want), "%s (brightness %d)", what, screen_at(t))
 
-static void scen85_dim(void)
+static void scen85_auto_sleep(void)
 {
-    printf("scenario: the unused clock is dimmed after 30 s, any button restores it\n");
+    printf("scenario: deep sleep after 10 minutes without a press\n");
     reset_sim();
-    press(40000, RUN);                              // setting: never dimmed
-    press(41000, RUN);                              // clock from 41144
-    press(80000, PLUS);
-    press(115000, MINUS);
-    chord(155000, true, true, 60, 300);
-    press(158000, RUN);
-    press(159000, RUN);                             // clock from 159144
-    press(195000, RUN);                             // dimmed -> timer at once
-    press(196000, RUN);                             // countdown to 316144
-    run_firmware(355);
-    SCREEN(39900, FULL_B, "full while setting the time");
-    double d = screen_change(41000, DIM_B);
-    check(fabs(d - 41144 - 30000) < 60, "dimmed %.2f s after the last press", (d - 41144) / 1000);
-    double f = screen_change(80000, FULL_B);
-    check(f > 0 && f - 80000 < 60, "+ restores it after %.0f ms", f - 80000);
-    d = screen_change(80000, DIM_B);
-    check(fabs(d - 80000 - 30000) < 100, "dimmed again %.2f s later", (d - 80000) / 1000);
-    f = screen_change(115000, FULL_B);
-    check(f > 0 && f - 115000 < 60, "- restores it too, after %.0f ms", f - 115000);
-    SCREEN(154900, DIM_B, "dimmed before + and -");
-    check(is_blinking(155000, 158000, "__:01"), "+ and - together still open the setting");
-    SCREEN(157900, FULL_B, "at full brightness");
-    SCREEN(194900, DIM_B, "dimmed before run");
-    EXPECT(195900, "2:00", "run opens the timer at once");
-    bool full = true;
-    for (auto &s : screen_log) if (s.t_ms > 195200 && s.t_ms < 317000 && s.level != FULL_B) full = false;
-    check(full && screen_at(196000) == FULL_B, "full during the countdown and the signal");
-    d = screen_change(200000, DIM_B);
-    check(fabs(d - 316144 - 1216 - 30000) < 100, "dimmed %.2f s after the signal", (d - 316144 - 1216) / 1000);
-    check(screen_log.size() == 10, "nothing else changed the brightness (%zu changes)", screen_log.size());
+    press(300000, PLUS);          // 3:00; the 10 minutes start again
+    press(1000000, PLUS, 2000);   // does not wake it up
+    press(1100000, RUN);          // wakes it up
+    run_firmware(1760);
+    double t = event_ms("sleep");
+    check(fabs(t - 900000) < 200, "asleep %.2f s after the last press", (t - 300000) / 1000);
+    check_asleep();
+    double w = event_ms("wake");
+    check(fabs(w - 1100000) < 20, "+ does not wake it up, run does (%.1f s)", w / 1000);
+    double first = 0;
+    for (auto &f : frames_of()) if (!first && f.first > w) first = f.first;
+    check(first - w < 500, "picture %.0f ms after the press", first - w);
+    EXPECT(1200000, "2:00", "2:00, not started by the waking press");
+    t = event_ms("sleep", w);
+    check(t > w + 600000 && t < w + 600500, "asleep again %.1f s later", (t - w) / 1000);
+    check(init_count == 2, "display started twice (%d)", init_count);
     check_frames_valid();
 }
 
-static void scen85_off(void)
+static void scen85_sleep_after(void)
 {
-    printf("scenario: run held for 2 s switches the screen off, the clock goes on\n");
+    printf("scenario: no sleep while counting down; 10 minutes run from the end of the signal\n");
     reset_sim();
-    press(300, RUN, 3000);                          // ignored: the time is not set
+    press(1000, PLUS, 3000);      // more than 10 minutes
     press(5000, RUN);
-    press(6000, RUN);                               // 12:00:00 at 6144
-    press(10000, RUN, 3000);                        // off at 12 s
-    press(20000, PLUS, 3000);                       // nothing
-    chord(25000, true, true, 60, 2000);             // nothing
-    press(100000, RUN);                             // on, still the clock
-    press(105000, RUN);                             // timer 2:00
-    press(107000, RUN, 2500);                       // off from there as well
-    press(130000, RUN);
-    press(170000, RUN, 2500);                       // off from the dimmed clock
-    press(180000, RUN, 2500);                       // a long press switches it on
-    run_firmware(190);
-    SCREEN(4900, FULL_B, "no switching off while setting");
-    EXPECT(4900, "12:00", "still setting the hour");
-    double d = screen_change(9000, OFF_B);
-    check(d > 11900 && d < 12100, "off %.2f s after pressing", (d - 10000) / 1000);
-    check(frames_between(12100, 100000) == 0, "nothing is drawn while it is off (%d frames)", frames_between(12100, 100000));
-    SCREEN(99900, OFF_B, "+, - and both together do not switch it on");
-    d = screen_change(20000, FULL_B);
-    check(d > 100000 && d < 100250, "run switches it on, %.0f ms after pressing", d - 100000);
-    double fr = 0;
-    for (auto &f : frames_of()) if (!fr && f.first > 90000) fr = f.first;
-    check(fr && fr < d, "the new picture is sent before the screen lights up");
-    EXPECT(d + 1, "12:01", "with the right time");
-    EXPECT(104900, "12:01", "and does not open the timer");
-    EXPECT(106900, "2:00", "the next run does");
-    SCREEN(129000, OFF_B, "off from the timer");
-    EXPECT(131500, "12:02", "then on with the clock");
-    SCREEN(169000, DIM_B, "dimmed");
-    SCREEN(175000, OFF_B, "off from the dimmed clock");
-    SCREEN(183000, FULL_B, "on by a long press, and stays on");
-    double t3 = 0;
-    for (auto &f : frames_of()) if (!t3 && f.first > 183000 && f.second == "12:03") t3 = f.first;
-    check(fabs(t3 - 6144 - 180000) < 60, "12:03 comes %.2f s after 12:00: no time lost", (t3 - 6144) / 1000);
-    check(sleeping_pd == 0, "never in power-down: the clock would stop");
+    run_firmware(5000);
+    int m = atoi(text_at(4900).c_str());
+    check(m > 20, "%d:00 set", m);
+    check(signals.size() == 1, "the signal played (%zu)", signals.size());
+    double end = signals.empty() ? 0 : signals[0].end_ms, t = event_ms("sleep");
+    check(fabs(end - 5144 - m * 60000.0 - melody_ms()) < 30, "after exactly %d minutes", m);
+    check(t > end + 600000 - 50 && t < end + 600200, "asleep %.2f s after the signal", (t - end) / 1000);
+    check(sleeping_pd == 1, "once");
     check_frames_valid();
 }
 
-static void scen85_off_count(void)
+static void scen85_long(bool counting)
 {
-    printf("scenario: screen off during the countdown\n");
+    printf("scenario: run held for 2 s = deep sleep, %s\n", counting ? "while counting down" : "when ready");
     reset_sim();
-    accept_noon();
-    press(2000, RUN);
-    press(3000, RUN);                               // 2:00 from 3144
-    press(10000, RUN, 2500);                        // off, counting goes on
-    press(30000, RUN);                              // on, still counting
-    press(40000, RUN, 2500);                        // off again
-    run_firmware(160);
-    SCREEN(29000, OFF_B, "off");
-    SCREEN(31000, FULL_B, "on");
-    EXPECT(31500, "1:31", "the countdown went on");
-    SCREEN(122000, OFF_B, "off again");
-    check(screen_at(123300) == FULL_B, "the signal switches the screen on");
-    EXPECT(123700, "0:00", "during the signal");
-    check_melody(3144 + 120000);
-    EXPECT(126000, "12:02", "then the clock");
-    SCREEN(150000, FULL_B, "at full brightness");
-    SCREEN(155500, DIM_B, "dimmed after 30 s");
+    if (counting) press(1000, RUN);
+    press(5000, RUN, 3000);
+    press(200000, RUN, 3000);     // a long press wakes it up and nothing else
+    press(210000, RUN);           // the next one starts
+    run_firmware(215);
+    double t = event_ms("sleep");
+    check(t > 8000 && t < 8200, "asleep once run is released (%.0f ms)", t - 5000);
+    double off = 0;
+    for (auto &e : evlog) if (!off && e.kind == "cmd" && e.text.find("AE ") == 0) off = e.t / 1000;
+    check(off > 6900 && off < 7100, "screen off after %.2f s", (off - 5000) / 1000);
+    check_asleep();
+    check(sleeping_pd == 1, "asleep once (%d)", sleeping_pd);
+    check(signals.empty(), "the countdown is gone: no signal");
+    EXPECT(209000, "2:00", "awake");
+    EXPECT(214000, "1:56", "and the next run starts");
     check_frames_valid();
 }
-
-#ifdef TIME_TRIM
-// One day on an ideal oscillator: a device corrected for losing TIME_TRIM
-// seconds a day has to be ahead by 86400 / (86400 - TIME_TRIM).
-static void scen85_trim(void)
-{
-    printf("scenario: one day with TIME_TRIM=%d\n", TIME_TRIM);
-    reset_sim();
-    accept_noon();
-    press(2000, RUN, 2500);                         // screen off: a faster run
-    double t_day = T_NOON + (86400.0 - TIME_TRIM) * 1000;  // 12:00 again
-    press(t_day - 20000, RUN);
-    run_firmware(t_day / 1000 + 30);
-    double t = 0;
-    for (auto &f : frames_of()) if (!t && f.first > t_day - 15000 && f.second == "12:00") t = f.first;
-    check(steady_at(t_day - 5000) == "11:59", "11:59 before (got %s)", steady_at(t_day - 5000).c_str());
-    check(t && fabs(t - t_day) < 60, "24 h of the clock take %.2f s, expected %d", (t - T_NOON) / 1000, 86400 - TIME_TRIM);
-    check_frames_valid();
-}
-#endif
+static void scen85_long_ready(void) { scen85_long(false); }
+static void scen85_long_count(void) { scen85_long(true); }
 
 #define SCENARIOS_85 \
-    {"first_set", scen85_first_set}, {"wrap", scen85_wrap}, {"clock", scen85_clock}, \
-    {"chord0", scen85_chord0}, {"chord1", scen85_chord1}, {"chord2", scen85_chord2}, {"chord3", scen85_chord3}, \
-    {"chord_short", scen85_chord_short}, {"reset_time", scen85_reset_time}, {"cycle", scen85_cycle}, \
-    {"ready", scen85_ready}, {"stop", scen85_stop}, {"hour", scen85_hour}, \
-    {"dim", scen85_dim}, {"off", scen85_off}, {"off_count", scen85_off_count}
+    {"setting", scen85_setting}, {"cycle", scen85_cycle}, {"stop", scen85_stop}, {"hour", scen85_hour}, \
+    {"auto_sleep", scen85_auto_sleep}, {"sleep_after", scen85_sleep_after}, \
+    {"long_ready", scen85_long_ready}, {"long_count", scen85_long_count}

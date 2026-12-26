@@ -24,32 +24,18 @@ Tabela wyżej dotyczy ATtiny13A. Kolumna „Symulacja” oznacza to samo co wyż
 | # | Test | Oczekiwany wynik | Symulacja | Wynik |
 | --- | --- | --- | --- | --- |
 | A1 | `test_display`, pełna ramka | Margines do krawędzi okna równy z każdej strony | nie dotyczy | OK (użytkownik, 25.12.2026) |
-| A2 | Włożenie baterii | Miga godzina, 12:00 | OK | OK (użytkownik, 25.12.2026) |
-| A3 | Ustawienie godziny i minut | „run” przechodzi do minut, potem zatwierdza | OK | OK (użytkownik, 25.12.2026) |
-| A4 | Zegar | Dwukropek na zmianę 1 s widoczny, 1 s zgaszony | OK | OK (użytkownik, 25.12.2026) |
-| A5 | „+” i „−” naraz, w różnej kolejności | Otwiera ustawianie od bieżącej godziny, najpóźniej po 1,5 s | OK, 4 kolejności | OK (użytkownik, 25.12.2026) |
-| A6 | Pełny cykl 2:00 | Ramka ubywa płynnie od godziny 12, 0:00 podczas melodii, potem zegar | OK | OK (użytkownik, 25.12.2026) |
-| A7 | Gotowy minutnik bez naciśnięcia | Po 15 s wraca zegar | OK | OK (użytkownik, 25.12.2026) |
-| A8 | Zegar względem telefonu przez dobę | Zapisz różnicę, potem ustaw [`TIME_TRIM`](attiny85.md#drobna-korekta-czasu-time_trim) | tylko dla idealnego zegara; korekta 300 i −45 s na dobę OK | |
-| A9 | Zegar bez naciśnięcia | Po 30 s przygasa, ale jest czytelny; dowolny przycisk przywraca jasność | OK | |
-| A10 | Przytrzymanie „run” 2 s w trybie zegara | Ekran gaśnie; „run” go zapala i godzina się zgadza | OK | |
-| A11 | Przytrzymanie „run” 2 s podczas odliczania | Ekran gaśnie, po odliczeniu zapala się i gra melodia | OK | |
-| A12 | Pobór prądu | Zapisz trzy wartości z tabeli niżej | nie dotyczy | |
+| A2 | Włożenie baterii | 2:00 i pełna ramka | OK | |
+| A3 | „+” i „−” | Zmiana o 1 min, zakres 1:00–60:00, przytrzymanie przyspiesza | OK | |
+| A6 | Pełny cykl 2:00 | Ramka ubywa płynnie od godziny 12, 0:00 podczas melodii, potem 2:00 | OK | odliczanie i ramka OK (użytkownik, 25.12.2026); powrót do 2:00: |
+| A8 | Dokładność przez dobę | Zapisz różnicę | nie dotyczy | ok. 15 minut spóźnienia na dobę (użytkownik, 26.12.2026); zegar usunięty |
+| A9 | Melodia z `synth_patch.h` | Brzmi jak w `tools/synth/index.html`, bez trzasków i zniekształceń | OK, próbki zgodne ze stroną | |
+| A10 | 10 minut bez naciśnięcia | Ekran gaśnie, „run” budzi i pokazuje 2:00 | OK | |
+| A11 | Przytrzymanie „run” 2 s | Ekran gaśnie od razu, „run” budzi | OK | |
+| A12 | Pobór prądu w uśpieniu | Cel poniżej 100 µA; pomiar jak w teście 8 | nie dotyczy | ______ µA |
 
-### Jak zmierzyć pobór (test A12)
+Numery A4, A5 i A7 dotyczyły usuniętego zegara.
 
-1. Włącz multimetr na zakresie **mA** (nie µA) szeregowo między plus baterii a szynę zasilania.
-2. Ustaw godzinę i odczytaj prąd w trzech stanach. Dwukropek co sekundę zmienia pobór, więc zapisz wartość środkową.
-
-| Stan | Jak go uzyskać | Prąd |
-| --- | --- | --- |
-| Pełna jasność | do 30 s po naciśnięciu „+” | ______ mA |
-| Przygaszony | po 30 s bez naciśnięcia | ______ mA |
-| Ekran zgaszony | „run” przez 2 s | ______ mA |
-
-Szacowany czas pracy w godzinach to pojemność ogniw w mAh podzielona przez prąd w mA. Przy zgaszonym ekranie prąd będzie dużo wyższy niż w uśpieniu ATtiny13A, bo procesor dalej liczy czas.
-
-## Jak zmierzyć pobór w uśpieniu (test 8)
+## Jak zmierzyć pobór w uśpieniu (testy 8 i A12)
 
 1. Wyjmij jedną nóżkę baterii (np. przewód + z T+30), włącz między nią a szynę amperomierz (zakres µA lub mA, w zależności od multimetru).
 2. Włącz urządzenie (amperomierz w obwodzie może zakłócać start: zmostkuj go na czas startu), potem przytrzymaj „run” 2 s i odczytaj prąd po ok. 5 s.

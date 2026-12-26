@@ -1,10 +1,6 @@
 # Plan aktualizacji: ATtiny85 z zegarem i ramką po obrysie okna
 
-Stan: **etapy 1–4 sprawdzone na sprzęcie; etap 5 wdrożony i sprawdzony w symulacji**. Zostały pomiary na sprzęcie: prąd i błąd dobowy. Rozmiar: 3394 z 8192 B flash.
-
-![Podgląd ekranów w oknie obudowy](img/attiny85-podglad.svg)
-
-Podgląd jest w skali okna 25,6 × 10,6 mm (`tools/preview_ui85.py`).
+> **Dokument historyczny.** Funkcję zegara (etapy 3 i 5) wdrożono, a 26.12.2026 usunięto: na sprzęcie spóźniał się o ok. 15 minut na dobę. Zostały obraz, ramka i minutnik, doszły syntezowana melodia i usypianie po 10 minutach. Aktualny opis: [attiny85.md](attiny85.md).
 
 ## Przyjęte założenia
 
@@ -63,7 +59,7 @@ Równy margines zakłada, że matryca leży dokładnie na środku okna. Trzeba t
 
 **Jasność.** Przygaszanie to zmiana kontrastu wyświetlacza (komenda 0x81), bez zmiany obrazu. Minutnik i sygnał zawsze mają pełną jasność.
 
-**Dokładność czasu.** `OSCCAL` zmienia częstotliwość skokami, więc resztę błędu usuwa poprawka programowa `TIME_TRIM` (sekundy na dobę), która co jakiś czas dodaje lub pomija jedno tyknięcie 8 ms. Wartość wyznaczy [pomiar przez co najmniej dobę](attiny85.md#drobna-korekta-czasu-time_trim).
+**Dokładność czasu.** `OSCCAL` zmienia częstotliwość skokami, więc resztę błędu usuwa poprawka programowa `TIME_TRIM` (sekundy na dobę), która co jakiś czas dodaje lub pomija jedno tyknięcie 8 ms. Wartość wyznaczy [pomiar przez co najmniej dobę](attiny85.md).
 
 ## Etapy
 

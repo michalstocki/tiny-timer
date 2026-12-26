@@ -19,6 +19,24 @@
 #define TONE_HZ 2000
 #endif
 
+/* Tone on OC1A (PB1): Timer1 is cleared by OCR1C and toggles the pin once per
+ * period, f = F_CPU / 2 / prescaler / (top + 1). */
+#define TONE_64 ((1 << CS12) | (1 << CS11) | (1 << CS10)) /* clk/64 */
+#define TONE_TOP(hz) ((uint8_t)((F_CPU / 128 + (hz) / 2) / (hz) - 1)) /* at clk/64 */
+
+static void tone_on(uint8_t top)
+{
+    OCR1A = 0;
+    OCR1C = top;
+    TCNT1 = 0;
+    TCCR1 = (1 << CTC1) | (1 << COM1A0) | TONE_64;
+}
+
+static void tone_off(void)
+{
+    TCCR1 = 0; /* OC1A disconnected: the pin falls back to PORTB1 = 0 */
+}
+
 static uint8_t running;
 
 static void show_osc(void)
@@ -56,7 +74,7 @@ int main(void)
     for (;;) {
         uint8_t e;
 
-        idle();
+        snooze(0);
         while (next_tick()) {
             if (!running || ++sub < TICKS_PER_SEC)
                 continue;
@@ -65,7 +83,7 @@ int main(void)
             oled_draw();
             if (txt[0] == CAL_MIN / 10 && txt[1] == CAL_MIN % 10 &&
                 !txt[3] && !txt[4]) {
-                tone_on(TONE_TOP(TONE_HZ), TONE_64);
+                tone_on(TONE_TOP(TONE_HZ));
                 delay_ms(1000);
                 tone_off();
                 running = 0;

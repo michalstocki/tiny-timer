@@ -1,4 +1,4 @@
-/* Frame renderer: "HH:MM" / "M:SS" in full display resolution and the pill
+/* Frame renderer: "MM:SS" / "M:SS" in full display resolution and the pill
  * shaped progress frame. Pure computation, no hardware access: also built on
  * the host (tools/test_ui85.py compares it with the drawing, pixel by pixel).
  *
@@ -24,7 +24,6 @@
 #define QUARTER (BAR_STEPS / 4)
 
 uint8_t txt[5];
-uint8_t hidden;
 uint16_t bar_erased = BAR_STEPS;
 
 static uint8_t x; /* column being produced */
@@ -92,13 +91,10 @@ void render_frame(void)
     for (uint8_t i = first; i < 5; i++) {
         uint8_t g = txt[i];
         uint8_t colon = g == GLYPH_COLON;
-        uint8_t show = !(hidden & (1 << i));
         const uint8_t *p = &font[g * (3 * DIGIT_W)];
 
         for (uint8_t n = colon ? COLON_W : DIGIT_W; n; n--) {
-            if (!show)
-                col(0, 0, 0);
-            else if (colon)
+            if (colon)
                 col(0, COLON_ROWS, COLON_ROWS);
             else
                 col(pgm_read_byte(p), pgm_read_byte(p + 1), pgm_read_byte(p + 2));

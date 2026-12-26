@@ -20,14 +20,13 @@ PORT    ?= /dev/cu.usbmodem1101
 AVRPART ?= t85
 ISP      = $(AVRDUDE) -c stk500v1 -b 19200 -p $(AVRPART) -P $(PORT)
 
-# Optional overrides:  make OSCCAL_VAL=0x5A TEMPO=180 MELODY_HIGH=1 OLED_FLIP=0
-#                      TIME_TRIM=-45 DIM_CONTRAST=0x10
-EXTRA  = $(foreach v,OSCCAL_VAL TONE_HZ TEMPO MELODY_HIGH OLED_ADDR OLED_FLIP OLED_COM_CFG X_SHIFT CAL_MIN TIME_TRIM CONTRAST DIM_CONTRAST,$(if $($(v)),-D$(v)=$($(v))))
+# Optional overrides:  make OSCCAL_VAL=0x5A AUTO_SLEEP_MIN=5 OLED_FLIP=0
+EXTRA  = $(foreach v,OSCCAL_VAL TONE_HZ AUTO_SLEEP_MIN OLED_ADDR OLED_FLIP OLED_COM_CFG X_SHIFT CAL_MIN,$(if $($(v)),-D$(v)=$($(v))))
 
 OUT   = build
 # Library code shared by every program
 LIB   = src/oled.c src/render.c
-PROGS = timer test_tone test_display test_buttons calib
+PROGS = timer test_tone test_display test_buttons calib test_synth
 
 all: $(PROGS:%=$(OUT)/%.hex) size
 
@@ -37,6 +36,7 @@ $(OUT):
 # program -> its own source file(s)
 SRC_timer        = src/main.c $(LIB)
 SRC_test_tone    = src/test_tone.c
+SRC_test_synth   = src/test_synth.c
 SRC_test_display = src/test_display.c $(LIB)
 SRC_test_buttons = src/test_buttons.c $(LIB)
 SRC_calib        = src/calib.c $(LIB)

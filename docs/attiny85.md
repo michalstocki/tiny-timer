@@ -6,26 +6,28 @@ Od podziału firmware są dwie niezależne wersje, każda z własnymi źródłam
 | --- | --- | --- |
 | Katalog | `firmware/attiny13a/` | `firmware/attiny85/` |
 | Gotowe pliki | `dist/attiny13a/` | `dist/attiny85/` |
-| Funkcje | minutnik (bez zmian) | zegar, minutnik, ramka postępu po obrysie okna, gładkie cyfry |
-| Flash (`timer`) | 1012 z 1024 B | 3394 z 8192 B |
-| RAM statyczny | 5 z 64 B | 46 z 512 B |
-| Zegar | 9,6 MHz | 8 MHz |
-| Dalszy rozwój | zamknięta | [plan aktualizacji](attiny85-plan.md): etapy 1–5 wdrożone, zostały pomiary prądu i dokładności |
+| Funkcje | minutnik (bez zmian) | minutnik, ramka postępu po obrysie okna, gładkie cyfry, syntezowana melodia, usypianie po 10 minutach |
+| Flash (`timer`) | 1012 z 1024 B | 3902 z 8192 B |
+| RAM statyczny | 5 z 64 B | 54 z 512 B |
+| Taktowanie | 9,6 MHz | 8 MHz |
+| Dalszy rozwój | zamknięta | otwarty |
 
 Flagi `FEATURE_BAR`, `FEATURE_BELL` i `AUTO_SLEEP_S` już nie istnieją. Na ATtiny13A te funkcje się nie mieszczą (odpowiednio 1318, 1110 i 1038 B), więc ich kod usunięto. Warianty ATtiny25 i ATtiny45 też usunięto.
 
 ## Obsługa
 
-1. Po włożeniu baterii miga godzina (12:00). „+” i „−” ją zmieniają, „run” przechodzi do minut, drugie „run” zatwierdza. Sekundy ruszają wtedy od zera.
-2. Zegar pokazuje godzinę, a dwukropek jest na zmianę sekundę widoczny i sekundę zgaszony.
-3. „run” otwiera minutnik: 2:00 i pełna ramka. „+” i „−” zmieniają czas (1:00–60:00), „run” rusza. Bez naciśnięcia przez 15 s wraca zegar.
-4. „run” w trakcie odliczania zatrzymuje je i wraca do 2:00.
-5. Po odliczeniu gra melodia i widać 0:00, potem wraca zegar.
-6. „+” i „−” naraz w trybie zegara otwierają ustawianie, począwszy od bieżącej godziny. Jeśli nic się nie dzieje, przytrzymaj oba przez 1,5 s.
+1. Po włożeniu baterii ekran pokazuje 2:00 i pełną ramkę. „+” i „−” zmieniają czas (1:00–60:00), „run” rusza.
+2. „run” w trakcie odliczania zatrzymuje je i wraca do 2:00.
+3. Po odliczeniu gra melodia i widać 0:00, potem wraca 2:00.
+4. Po **10 minutach bez naciśnięcia** urządzenie samo zasypia. Czas liczy się od ostatniego naciśnięcia albo od końca melodii; podczas odliczania urządzenie nie zasypia.
+5. Przytrzymanie „run” przez 2 s usypia od razu, także w trakcie odliczania (odliczanie przepada).
+6. „run” budzi urządzenie i pokazuje 2:00, ale nie rusza odliczania. „+” i „−” nie budzą.
 
-7. Po 30 s bez naciśnięcia zegar przygasa. Dowolny przycisk przywraca pełną jasność i od razu działa normalnie. Minutnik i ustawianie nie przygasają.
-8. Przytrzymanie „run” przez 2 s gasi ekran, a czas biegnie dalej. „run” tylko go zapala; „+” i „−” przy zgaszonym ekranie nie działają. Podczas ustawiania godziny ekranu nie da się zgasić.
-9. Odliczanie przy zgaszonym ekranie trwa dalej, a sygnał sam zapala ekran.
+W uśpieniu ekran, przetwornik i oscylator są wyłączone. Czas do uśpienia można zmienić, np. `make clean && make flash PROG=timer AUTO_SLEEP_MIN=5 PORT=...`.
+
+Funkcję zegara usunięto 26.12.2026: oscylator wewnętrzny spóźniał się o ok. 15 minut na dobę.
+
+![Podgląd ekranów w oknie obudowy](img/attiny85-podglad.svg)
 
 ## Programowanie
 
@@ -47,31 +49,22 @@ Zanim wgrasz `timer`, sprawdź programem `test_display`, czy margines ramki jest
 
 Procedura jak w [kalibracja.md](kalibracja.md), z jedną różnicą: `OSCCAL` ma tu 8 bitów (0–255), w dwóch zachodzących na siebie zakresach 0–127 i 128–255. Trzymaj się zakresu, w którym leży wartość fabryczna, bo przejście 127 → 128 zwalnia zegar.
 
-### Drobna korekta czasu (`TIME_TRIM`)
+Spóźnienie 15 minut na dobę to ok. 1%, czyli ok. 1,2 s na 2 minuty i ok. 37 s na godzinę. Zegar się **spóźnia**, więc `OSCCAL` trzeba **zwiększyć**.
 
-`OSCCAL` działa skokami, więc resztę błędu usuwa poprawka programowa. Najpierw skalibruj `OSCCAL`, potem:
+## Dobór dźwięku końcowego
 
-1. Ustaw zegar i zatwierdź go („run”) w chwili, gdy telefon pokazuje pełną minutę. Urządzenie ma pracować na baterii.
-2. Po co najmniej dobie poczekaj na zmianę minuty na urządzeniu i odczytaj, ile sekund wskazuje wtedy telefon. To jest różnica.
-3. Przelicz ją na dobę: **różnica [s] × 24 / liczba godzin**. Gdy urządzenie się **spóźnia**, wartość jest **dodatnia**, gdy się spieszy, ujemna.
-4. Wgraj firmware z tą wartością, np. dla spóźnienia 45 s na dobę:
+Otwórz w przeglądarce `tools/synth/index.html`. Strona gra melodię z wybraną barwą, tempem i przebiegiem głośności, licząc te same próbki co układ (8 bitów, 15 625 Hz, PWM 31,25 kHz na PB1). Schemat się nie zmienia.
 
-```bash
-make clean && make flash PROG=timer TIME_TRIM=45 PORT=...
-```
+1. Dobierz dźwięk i pobierz `synth_patch.h`.
+2. Podmień nim `firmware/attiny85/src/synth_patch.h`.
+3. Posłuchaj na głośniku urządzenia: `make flash PROG=test_synth PORT=...`. Program powtarza melodię co 1,5 s.
 
-Jeśli używasz też `OSCCAL_VAL` lub `X_SHIFT`, podaj je w tym samym poleceniu. Przy kolejnym pomiarze dodaj nowy wynik do poprzedniej wartości. Dozwolony zakres to od −4000 do 4000.
-
-Poprawka jest stała, więc nie usuwa wpływu temperatury i napięcia baterii.
-
-## Jasność
-
-Pełna jasność to `CONTRAST` (domyślnie `0x7F`), przygaszona to `DIM_CONTRAST` (domyślnie `0x01`). Jeśli przygaszony zegar jest za ciemny lub za jasny, zmień drugą wartość, np. `make clean && make flash PROG=timer DIM_CONTRAST=0x10 PORT=...`. Pomiar prądu opisują [testy odbiorcze](testy-odbiorcze.md).
+Program `timer` gra to samo brzmienie: po podmianie pliku wystarczy `make flash PROG=timer PORT=...`. Ustawienia bieżącego brzmienia są zapisane w `synth_patch.h`, więc stronę można od nich zacząć (pole „Wczytaj ustawienia”).
 
 ## Weryfikacja
 
 - Logika, czas, przyciski i dźwięk: `tools/sim/run.sh attiny85`.
 - Obraz piksel po pikselu względem rysunku: `python3 tools/test_ui85.py`.
+- Dźwięk z laboratorium: `python3 tools/synth/test_synth.py` wykonuje skompilowany kod AVR i porównuje go ze stroną próbka po próbce.
 - Tablice cyfr i ramki generuje `python3 tools/gen_ui85.py` z kształtów w `tools/preview_ui85.py`.
-- Korekta czasu: `TIME_TRIM=300 tools/sim/run.sh attiny85` symuluje całą dobę (uruchamia się też razem z obiema wersjami).
-- Na sprzęcie użytkownik sprawdził etapy 1–4 (testy A1–A7). Etap 5 **nie był jeszcze sprawdzony**.
+- Na sprzęcie użytkownik sprawdził obraz, przyciski i odliczanie (testy A1 i A6). Nowa melodia w minutniku i usypianie **nie były jeszcze sprawdzone**.

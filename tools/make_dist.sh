@@ -17,6 +17,7 @@ for m in attiny13a attiny85; do
   for p in timer test_tone test_display test_buttons calib; do
     cp "$dir/build/$p.hex" "dist/$m/$p.hex"
   done
+  if [ -f "$dir/build/test_synth.hex" ]; then cp "$dir/build/test_synth.hex" "dist/$m/"; fi
   echo "## $m" >> "$REPORT"
   make -s --no-print-directory -C "$dir" size 2>&1 | sed -e 's/^/    /' >> "$REPORT"
   echo >> "$REPORT"
