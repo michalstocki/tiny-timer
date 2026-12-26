@@ -1,6 +1,6 @@
 .idea
 .DS_Store
-/firmware/build
+/firmware/*/build
 
 __pycache__/
 .DS_Store

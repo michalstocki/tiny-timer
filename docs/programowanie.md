@@ -1,11 +1,13 @@
 # Programowanie ATtiny13A przez Arduino UNO (ISP)
 
+Dokument dotyczy wersji ATtiny13A (`firmware/attiny13a/`). Dla ATtiny85 obowiązuje ta sama procedura, ale inna sygnatura i fuse'y: [attiny85.md](attiny85.md).
+
 Wszystkie komendy w tym dokumencie są **nieprzetestowane na Twoim sprzęcie** (agent nie ma dostępu do płytki): `make -n` potwierdza tylko, że składają się poprawnie. Wynik każdej komendy podaj mi, jeśli różni się od opisanego.
 
 ## 1. Co jest potrzebne
 
 - Arduino UNO + kabel USB, Arduino IDE (jest u Ciebie zainstalowane; zawiera `avrdude`).
-- Zbudowane pliki `.hex`: gotowe w katalogu `dist/attiny13a/`, albo `make` w katalogu `firmware/`.
+- Zbudowane pliki `.hex`: gotowe w katalogu `dist/attiny13a/`, albo `make` w katalogu `firmware/attiny13a/`.
 - `avrdude`: `make` sam znajdzie `avrdude` z PATH, a jeśli go brak, użyje tego z Arduino IDE:
   `~/Library/Arduino15/packages/arduino/tools/avrdude/6.3.0-arduino17/bin/avrdude` z plikiem konfiguracji `.../etc/avrdude.conf`.
 
@@ -44,7 +46,7 @@ Nigdy nie trzymaj ATtiny jednocześnie w płytce stykowej z baterią i w gnieźd
 ## 3. Odczyt sygnatury (Etap 1, w gnieździe)
 
 ```bash
-cd firmware
+cd firmware/attiny13a
 make sig PORT=/dev/cu.usbmodemXXXX
 ```
 
@@ -89,7 +91,7 @@ Weryfikacja: odczyt musi dać `lfuse = 0x7a`, `hfuse = 0xff`; potem ponownie `ma
 ## 5. Wgrywanie programu
 
 ```bash
-make                       # buduje wszystko do firmware/build/ i drukuje avr-size
+make                       # buduje wszystko do build/ i drukuje avr-size
 make flash PROG=test_tone PORT=/dev/cu.usbmodemXXXX     # Etap 3
 make flash PROG=test_display PORT=...                    # Etap 4
 make flash PROG=test_buttons PORT=...                    # Etap 5
@@ -99,7 +101,7 @@ make flash PROG=calib PORT=...                           # Etap 8
 
 `make flash` wykonuje `avrdude -c stk500v1 -b 19200 -p t13 -P PORT -U flash:w:build/<PROG>.hex:i` (zapis + automatyczna weryfikacja). Komunikat `verified` oznacza zgodność.
 
-Parametry przekazywane przy budowie: `make flash PROG=timer TEMPO=180 MELODY_HIGH=1 OSCCAL_VAL=0x5A PORT=...` (`TEMPO` to tempo melodii końcowej, domyślnie 200; `MELODY_HIGH=1` gra ją dwie oktawy wyżej, co na małym głośniku bywa głośniejsze; `TONE_HZ` dotyczy już tylko programu `calib`; po zmianie parametrów zrób `make clean`).
+Parametry przekazywane przy budowie: `make flash PROG=timer TEMPO=180 MELODY_HIGH=1 OSCCAL_VAL=0x5A PORT=...` (`TEMPO` to tempo melodii końcowej, domyślnie 200; `MELODY_HIGH=1` gra ją dwie oktawy wyżej, co na małym głośniku bywa głośniejsze; `TONE_HZ` dotyczy już tylko programu `calib`; po zmianie parametrów zrób `make clean`). `TEMPO` i `MELODY_HIGH` działają tylko na ATtiny13A; melodię ATtiny85 opisuje [attiny85.md](attiny85.md).
 
 ## 6. Po programowaniu
 

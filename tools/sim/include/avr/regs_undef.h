@@ -16,3 +16,9 @@
 #undef GIFR
 #undef PCMSK
 #undef OSCCAL
+#undef TIMSK
+#undef TCCR1
+#undef OCR1A
+#undef OCR1C
+#undef TCNT1
+#undef GPIOR0
